@@ -403,7 +403,8 @@
 3. `i18n.js`：搜尋框和結果的文字（sq_ 開頭）；別名和同義詞（kw_ 開頭，空格隔開，每種介面語言寫自己的說法，例如「快速鍵」「快捷键」「hotkeys」「단축키」），段落用 data-kw 指到它；段落名字使用者猜不到時才加。內容很長的段落（例如更新說明）用 data-titleonly，只用標題和一句說明來比對
 4. `index.html`、`style.css`：搜尋列（#settings-bar）、結果（#sq-results）、跳過去之後框起來的 .found；700px 以下和每一種語言的長度不能擠、不能橫向捲動
 5. `guide.py`：說明頁和 README 如果提到「設定頁最上面的搜尋」，要和實際的做法一致
-6. `test_basics.py`：test_settings_pages_have_a_search_box_that_finds_every_section
+6. `app.js`、`style.css`：2.22.0 起每一頁只先放平常會用到的區；比較少用的 <section> 加 data-adv，foldAdvanced 會把它們搬進最下面的「更多設定」（#adv-fold，標題 adv_more），搜尋跳過去時 sqMark 會自己展開。新加的段落先想清楚是不是每天會用到，不是就加 data-adv；快速鍵只有前 HOTKEYS_MAIN 組在「快速鍵」，其他在「其他快速鍵」（hk_more_title）
+7. `test_basics.py`：test_settings_pages_have_a_search_box_that_finds_every_section、test_settings_pages_show_everyday_settings_first
 
 自動把關：測試會擋：新的頁面沒接進 pageHTML、pageHTML 裡有會做事的呼叫、搜尋用的文字少一種語言、各種語言的範例（快速鍵、備份、麥克風）找不到對的段落。搜尋框照畫出來的設定頁自己建索引，所以新段落不用另外登記；別名說得好不好、跳過去之後捲到哪裡、框起來的樣子，要自己開起來搜一次。
 
