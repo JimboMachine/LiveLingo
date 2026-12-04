@@ -616,7 +616,7 @@
         `<div class="sub">${esc(t("spk_lang_hint"))}</div><div class="btn-row"><button class="ghost small" data-act="spk-forget">${esc(t("spk_forget"))}</button></div>`;
       more = switchRow("remember_speakers", t("remember_speakers"), t("remember_speakers_desc")) + more;      // 要不要把取過名字的人記到下次
     }
-    return `<section><div><h2>${esc(t("spk_title"))}</h2><div class="sub">${esc(t("spk_hint"))}</div></div>
+    return `<section data-adv><div><h2>${esc(t("spk_title"))}</h2><div class="sub">${esc(t("spk_hint"))}</div></div>
         ${switchRow("tell_speakers", t("tell_speakers"), t("tell_speakers_desc"))}${more}</section>`;
   }
 
@@ -733,7 +733,7 @@
     else if (sp.error === "no_voice") status = `<div class="note warn">${ICON.info}<span>${esc(t("speak_no_voice", { lang: langName(sp.lang || S.cfg.their_lang) }))}</span></div>`;
     else if (sp.error) status = `<div class="note warn">${ICON.info}<span>${esc(t("n_speak_failed", { error: why(sp.error) }))}${rawFold("speak", sp.error)}</span></div>`;
     else if (sp.voice) status = `<div class="note">${ICON.check}<span>${esc(t("speak_voice", { voice: sp.voice }))}</span></div>`;
-    return `<section id="speak-section"><div><h2>${esc(t("speak_title"))}</h2><div class="sub">${esc(t("speak_hint"))}</div></div>
+    return `<section id="speak-section" data-adv><div><h2>${esc(t("speak_title"))}</h2><div class="sub">${esc(t("speak_hint"))}</div></div>
         ${switchRow("speak_out", t("speak_on"), t("speak_on_desc"))}
         ${S.cfg.speak_out ? `<div class="setting-row choice"><div>${esc(t("speak_device"))}</div>
           <select id="speak-device" data-change="speak-device" aria-label="${esc(t("speak_device"))}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${v === chosen ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
@@ -750,7 +750,7 @@
     const status = sp.available === false ? `<div class="note warn">${ICON.info}<span>${esc(t("speak_unavailable"))}</span></div>`
       : sp.heard_error === "no_voice" ? `<div class="note warn">${ICON.info}<span>${esc(t("speak_no_voice", { lang: langName(S.cfg.my_lang) }))}</span></div>`
       : sp.heard_error ? `<div class="note warn">${ICON.info}<span>${esc(t("n_speak_failed", { error: why(sp.heard_error) }))}${rawFold("heard", sp.heard_error)}</span></div>` : "";
-    return `<section id="heard-section"><div><h2>${esc(t("heard_title"))}</h2><div class="sub">${esc(t("heard_hint"))}</div></div>
+    return `<section id="heard-section" data-adv><div><h2>${esc(t("heard_title"))}</h2><div class="sub">${esc(t("heard_hint"))}</div></div>
         ${switchRow("speak_heard", t("heard_on"), t("heard_on_desc"))}
         ${S.cfg.speak_heard ? `${switchRow("speak_heard_screen", t("heard_screen"))}
         <div class="setting-row choice"><div>${esc(t("heard_device"))}</div>
@@ -790,7 +790,7 @@
       }
       body += `<div class="btn-row"><button class="${last ? "ghost" : "primary"}" data-act="quality-check" data-value="start" ${S.phase === "ready" ? "" : "disabled"}>${esc(t(last ? "qc_again" : "qc_start"))}</button></div>`;
     }
-    return `<section id="qc-section"><div><h2>${esc(t("qc_title"))}</h2><div class="sub">${esc(t("qc_hint"))}</div></div>${body}</section>`;
+    return `<section id="qc-section" data-adv><div><h2>${esc(t("qc_title"))}</h2><div class="sub">${esc(t("qc_hint"))}</div></div>${body}</section>`;
   }
 
   function keyName(key) { return ["Mouse4", "Mouse5", "RightCtrl", "RightAlt"].indexOf(key) >= 0 ? t("key_" + key.toLowerCase()) : key; }
@@ -845,7 +845,7 @@
   // 說話直接送進遊戲聊天（2.17.0，預設關）
   function chatSendHTML() {
     const on = !!S.cfg.chat_send;
-    return `<section id="chat-send-section"><div><h2>${esc(t("cs2_title"))}</h2><div class="sub">${esc(t("cs2_hint"))}</div></div>
+    return `<section id="chat-send-section" data-adv><div><h2>${esc(t("cs2_title"))}</h2><div class="sub">${esc(t("cs2_hint"))}</div></div>
         ${switchRow("chat_send", t("cs2_on"), t("cs2_on_desc"))}
         ${on ? `<div class="note warn">${ICON.info}<span>${esc(t("cs2_warn"))}</span></div>
           ${choiceRow("chat_send_open", t("cs2_open"), [["enter", "Enter"], ["slash", "/"], ["t", "T"], ["none", t("cs2_open_none")]])}
@@ -857,7 +857,7 @@
     const cmds = (S.voiceCmds || {})[S.cfg.ui_lang] || (S.voiceCmds || {}).en || {};
     const cmdList = ["pause", "resume", "again", "clear", "overlay", "mark", "copy"].filter((c) => cmds[c])
       .map((c) => `<li><b>「${esc(cmds[c])}」</b> ${esc(t("vc_" + c))}</li>`).join("");
-    return `<section id="voice-help-section"><div><h2>${esc(t("vh_title"))}</h2><div class="sub">${esc(t("vh_hint"))}</div></div>
+    return `<section id="voice-help-section" data-adv><div><h2>${esc(t("vh_title"))}</h2><div class="sub">${esc(t("vh_hint"))}</div></div>
       ${switchRow("denoise", t("dn_title"), t("dn_desc"))}
       ${switchRow("speech_autopick", t("sp_title"), t("sp_desc"))}
       ${S.cfg.speech_autopick ? `<div class="setting-row"><div><div class="desc">${esc(picked ? t("sp_result", { s: picked.toFixed(2) }) : t("sp_none"))}</div></div>
@@ -870,7 +870,7 @@
   }
   function voiceFixHTML() {
     const zh = [S.cfg.their_lang, S.cfg.my_lang].some((l) => String(l || "").startsWith("zh"));
-    return `<section id="voice-fix-section"><div><h2>${esc(t("vf_title"))}</h2><div class="sub">${esc(t("vf_hint"))}</div></div>
+    return `<section id="voice-fix-section" data-adv><div><h2>${esc(t("vf_title"))}</h2><div class="sub">${esc(t("vf_hint"))}</div></div>
       ${switchRow("join_split", t("js_title"), t("js_desc"))}
       ${switchRow("drop_fillers", t("fil_title"), t("fil_desc"))}
       ${zh || S.cfg.cantonese ? switchRow("cantonese", t("yue_title"), t("yue_desc")) : ""}</section>`;
@@ -879,14 +879,14 @@
   function voiceTuningHTML() {
     if (!S.ui.devices || !S.ui.devices.ok) return "";
     return `${appsHTML()}
-      <section><div><h2>${esc(t("tune_title"))}</h2><div class="sub">${esc(t("tune_hint"))}</div></div>
+      <section data-adv><div><h2>${esc(t("tune_title"))}</h2><div class="sub">${esc(t("tune_hint"))}</div></div>
         ${choiceRow("speech_mode", t("speech_mode"), [["fast", t("speech_fast")], ["accurate", t("speech_accurate")]])}
         ${speechGpuHTML()}
         <div class="note" id="delay-note">${ICON.info}<span>${esc(delayText())}</span></div>
         ${rangeRow("voice_sensitivity", t("sensitivity"), 1, 5, 1, RANGE_TEXT.voice_sensitivity)}
         ${rangeRow("end_silence", t("end_silence"), 0.3, 1.5, 0.1, RANGE_TEXT.end_silence)}
       </section>
-      <section>
+      <section data-adv>
         ${switchRow("live_captions", t("live_captions"), t("live_captions_desc"))}
         ${switchRow("drop_echo", t("drop_echo"), t("drop_echo_desc"))}
         ${switchRow("ptt", t("ptt"), t("ptt_desc"))}
@@ -1067,7 +1067,7 @@
       </section>
       <section>${switchRow("use_context", t("use_context"), t("use_context_desc"))}
         ${switchRow("back_translate", t("back_translate"), t("back_translate_desc"))}</section>
-      <section id="unsure-section"><div><h2>${esc(t("uv_title"))}</h2><div class="sub">${esc(t("uv_hint"))}</div></div>
+      <section id="unsure-section" data-adv><div><h2>${esc(t("uv_title"))}</h2><div class="sub">${esc(t("uv_hint"))}</div></div>
         ${switchRow("unsure_recheck", t("ur_title"), t("ur_desc"))}
         ${choiceRow("unsure_view", t("uv_choice"), [["mark", t("uv_mark")], ["dim", t("uv_dim")], ["hide", t("uv_hide")]])}
         ${switchRow("slang_notes", t("sn_title"), t("sn_desc"))}</section>` + qualityCheckHTML() + correctionsHTML();
@@ -1078,7 +1078,7 @@
     const r = S.corrections || {}, top = r.top || [];
     const kinds = r.kinds || {};
     const counts = ["heard", "seen", "sentence", "word"].filter((k) => kinds[k]).map((k) => t("wr_kind_" + k) + " " + kinds[k]).join(" · ");
-    return `<section id="wr-section"><div><h2>${esc(t("wr_title"))}</h2><div class="sub">${esc(t("wr_hint"))}</div></div>
+    return `<section id="wr-section" data-adv><div><h2>${esc(t("wr_title"))}</h2><div class="sub">${esc(t("wr_hint"))}</div></div>
       ${top.length ? `${counts ? `<div class="dnote">${esc(counts)}</div>` : ""}<div class="qc-list">${top.map((i) => `<div class="qc-row"><span class="tag plain">${esc(t("wr_kind_" + i.kind))}</span>
         <span>${esc(i.wrong)} → ${esc(i.right)}</span><span class="dim small">${esc(t("wr_times", { n: i.n }))}</span></div>`).join("")}</div>
         <div class="btn-row"><button class="ghost" data-act="wr-clear">${esc(t("wr_clear"))}</button></div>`
@@ -1094,7 +1094,7 @@
       ? ids.map((pid) => `<div class="grow-row"><span>${esc(pid)}</span><span>${esc(notes[pid])}</span>
           <button data-act="player-remove" data-id="${esc(pid)}" aria-label="${esc(t("remove", { word: pid }))}">${ICON.x}</button></div>`).join("")
       : `<div class="none">${esc(t("pn_empty"))}</div>`;
-    return `<section id="players-section"><div><h2>${esc(t("pn_title"))}</h2><div class="sub">${esc(t("pn_hint"))}</div></div>
+    return `<section id="players-section" data-adv><div><h2>${esc(t("pn_title"))}</h2><div class="sub">${esc(t("pn_hint"))}</div></div>
         <div class="phrase-add"><input type="text" id="pn-id" maxlength="30" placeholder="${esc(t("pn_id"))}" aria-label="${esc(t("pn_id"))}">
           <input type="text" id="pn-note" maxlength="60" placeholder="${esc(t("pn_note"))}" aria-label="${esc(t("pn_note"))}">
           <button class="ghost" data-act="player-add">${esc(t("pn_add"))}</button></div>
@@ -1140,12 +1140,12 @@
           <select id="gloss-game" aria-label="${esc(t("gloss_game"))}">${gameOpts.map(([v, n]) => `<option value="${esc(v)}" ${v === pick ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>` : ""}
         <div class="gloss"><div class="grow-head"><span>${esc(t("gloss_src"))}</span><span>${esc(t("gloss_dst"))}</span><span></span></div>${rows}</div>
       </section>
-      <section>
+      <section data-adv>
         <div><h2>${esc(t("lessons_title"))}</h2><div class="sub">${esc(t("lessons_hint"))}</div></div>
         <div class="gloss"><div class="grow-head"><span>${esc(t("lessons_src"))}</span><span>${esc(t("lessons_dst"))}</span><span></span></div>${taught}</div>
       </section>
       ${memorySection()}
-      <section>
+      <section data-adv>
         <div><h2>${esc(t("lib_title"))}</h2><div class="sub">${esc(t("lib_hint"))}</div></div>
         <div class="btn-row">
           <button class="ghost" data-act="lib-export">${esc(t("lib_export"))}</button>
@@ -1167,7 +1167,7 @@
       ? `<div class="note warn" id="mem-confirm">${ICON.info}<span>${esc(t("mem_forget_ask", { n: m.mine - m.fixed }))}</span>
           <button class="danger" data-act="mem-forget-yes">${esc(t("mem_forget_yes"))}</button><button class="ghost" data-act="mem-forget-no">${esc(t("cancel"))}</button></div>`
       : "";
-    return `<section id="mem-section">
+    return `<section id="mem-section" data-adv>
         <div><h2>${esc(t("mem_title"))}</h2><div class="sub">${esc(t("mem_hint"))}</div></div>
         ${switchRow("remember_translations", t("mem_remember"), t("mem_count", { n: m.mine, fixed: m.fixed }))}
         ${switchRow("use_shared", t("mem_shared"), t("mem_shared_desc"))}
@@ -1361,7 +1361,7 @@
   // 2.17.0：圖片翻譯（拖進來、選檔案、剪貼簿、攝影機）
   function imageHTML() {
     const cam = Number(S.cfg.camera_index) || 0, wait = S.ui.camCount;
-    return `<section id="image-section"><div><h2>${esc(t("img_title"))}</h2><div class="sub">${esc(t("img_hint"))}</div></div>
+    return `<section id="image-section" data-adv><div><h2>${esc(t("img_title"))}</h2><div class="sub">${esc(t("img_hint"))}</div></div>
         <div class="btn-row"><label class="ghost file-btn">${esc(t("img_choose"))}<input type="file" id="img-file" accept="image/*" hidden></label>
           <button class="ghost" data-act="clip-image">${esc(t("img_clip"))}</button>
           <button class="ghost" data-act="camera" ${wait ? "disabled" : ""}>${esc(wait ? t("cam_count", { n: wait }) : t("cam_shoot"))}</button></div>
@@ -1400,7 +1400,7 @@
   // 2.16.0：自動找聊天框、常見遊戲範本、頻道分色、打架時讀慢一點、全螢幕提醒
   function gameToolsHTML() {
     const names = (S.templates || []).length;
-    return `<section id="game-tools-section"><div><h2>${esc(t("gt_title"))}</h2><div class="sub">${esc(t("gt_hint"))}</div></div>
+    return `<section id="game-tools-section" data-adv><div><h2>${esc(t("gt_title"))}</h2><div class="sub">${esc(t("gt_hint"))}</div></div>
         <div class="btn-row"><button class="ghost" data-act="find-chat">${ICON.frame}${esc(t("gt_find"))}</button>
           <button class="ghost" data-act="template-apply" ${names ? "" : "disabled"}>${esc(t("gt_template"))}</button></div>
         <div class="dnote">${esc(t("gt_template_note", { n: names }))}</div>
@@ -1416,7 +1416,7 @@
       ? keys.map((exe) => `<div class="grow-row"><span>${esc(exe)}</span><span class="dim small">${esc(langName(saved[exe].their_lang || ""))}</span>
           <button data-act="profile-remove" data-exe="${esc(exe)}" aria-label="${esc(t("remove", { word: exe }))}">${ICON.x}</button></div>`).join("")
       : `<div class="none">${esc(t("gp_empty"))}</div>`;
-    return `<section id="profile-section"><div><h2>${esc(t("gp_title"))}</h2><div class="sub">${esc(t("gp_hint"))}</div></div>
+    return `<section id="profile-section" data-adv><div><h2>${esc(t("gp_title"))}</h2><div class="sub">${esc(t("gp_hint"))}</div></div>
         ${switchRow("game_profile_auto", t("gp_auto"), t("gp_auto_desc"))}
         <div class="note">${ICON.info}<span>${esc(game.exe ? t("gp_now", { name: game.name || game.exe }) : t("gp_no_game"))}</span></div>
         <div class="btn-row"><button class="ghost" data-act="profile-save" ${game.exe ? "" : "disabled"}>${esc(t(mine ? "gp_update" : "gp_save"))}</button>
@@ -1432,7 +1432,7 @@
           <figcaption>${(a.items || []).slice(0, 4).map((p) => `<div><span class="dim">${esc(p.src)}</span><br>${esc(p.dst)}</div>`).join("")}
             <button class="icon-btn" data-act="album-remove" data-id="${esc(a.id)}" aria-label="${esc(t("ab_remove"))}" title="${esc(t("ab_remove"))}">${ICON.x}</button></figcaption></figure>`).join("")}</div>`
       : `<div class="none">${esc(t("ab_empty"))}</div>`;
-    return `<section id="album-section"><div><h2>${esc(t("ab_title"))}</h2><div class="sub">${esc(t("ab_hint"))}</div></div>
+    return `<section id="album-section" data-adv><div><h2>${esc(t("ab_title"))}</h2><div class="sub">${esc(t("ab_hint"))}</div></div>
         ${switchRow("snap_album", t("ab_keep"), t("ab_keep_desc"))}${list}</section>`;
   }
 
@@ -1539,7 +1539,7 @@
 
   function layoutsHTML() {
     const list = S.cfg.overlay_layouts || [];
-    return `<section id="layouts-section"><div><h2>${esc(t("lay_mine"))}</h2><div class="sub">${esc(t("lay_hint", { max: 5 }))}</div></div>
+    return `<section id="layouts-section" data-adv><div><h2>${esc(t("lay_mine"))}</h2><div class="sub">${esc(t("lay_hint", { max: 5 }))}</div></div>
         ${list.length ? `<div class="layouts">${list.map((l, i) => `<div class="layout-item" id="layout-${i}">
           <button class="qcard" data-act="layout-apply" data-code="${i}"><span class="head"><span class="name">${esc(l.name)}</span></span>
             <span class="desc">${esc(t("mode_" + (l.form === "bar" ? "bar" : "float")))} · ${esc(t("lay_apply"))}</span></button>
@@ -1555,7 +1555,7 @@
     const now = Number(S.cfg.wall_monitor) || 1;
     const pills = count > 1 ? `<div class="setting-row choice"><div>${esc(t("wall_screen"))}</div><div class="pills">${Array.from({ length: count - 1 }, (_, i) => i + 1).map((n) =>
       `<button class="pill" data-act="wall-monitor" data-value="${n}" aria-pressed="${now === n}">${esc(t("wall_screen_n", { n: n + 1 }))}</button>`).join("")}</div></div>` : "";
-    return `<section id="wall-section"><div><h2>${esc(t("wall_title"))}</h2><div class="sub">${esc(t("wall_hint"))}</div></div>
+    return `<section id="wall-section" data-adv><div><h2>${esc(t("wall_title"))}</h2><div class="sub">${esc(t("wall_hint"))}</div></div>
         ${count === 1 ? `<div class="note">${ICON.info}<span>${esc(t("wall_one"))}</span></div>` : pills}
         <div class="btn-row"><button class="ghost" data-act="wall" data-value="open" ${count === 1 ? "disabled" : ""}>${esc(t("wall_open"))}</button>
           <button class="ghost" data-act="wall" data-value="close">${esc(t("wall_close"))}</button></div></section>`;
@@ -1591,7 +1591,7 @@
         ${rangeRow("overlay_backdrop", t("ov_backdrop"), 0, 80, 5, RANGE_TEXT.overlay_backdrop)}
         ${rangeRow("overlay_opacity", t("ov_opacity"), 30, 100, 5, RANGE_TEXT.overlay_opacity)}
       </section>
-      <section><h2>${esc(t("ov_names_title"))}</h2>
+      <section data-adv><h2>${esc(t("ov_names_title"))}</h2>
         ${switchRow("overlay_names", t("ov_names"))}
         ${nameColorsRow()}
       </section>
@@ -1604,7 +1604,7 @@
         ${switchRow("overlay_original", t("ov_original"))}
         ${switchRow("overlay_mine", t("ov_mine"))}
       </section>
-      <section><div class="btn-row"><button class="ghost" data-act="overlay-look-reset">${esc(t("ov_look_reset"))}</button></div></section>`;
+      <section data-adv><div class="btn-row"><button class="ghost" data-act="overlay-look-reset">${esc(t("ov_look_reset"))}</button></div></section>`;
   }
 
   // 直播模式：OBS 的「瀏覽器來源」貼這個網址，就有乾淨的雙語字幕（網址固定，重開也不變）
@@ -1623,7 +1623,7 @@
     } else if (on && st.error) {
       body = `<div class="note warn">${ICON.info}<span>${esc(t("stream_port_busy", { port: st.wanted }))}</span></div>`;
     }
-    return `<section id="stream-section"><div><h2>${esc(t("stream_title"))}</h2><div class="sub">${esc(t("stream_hint"))}</div></div>
+    return `<section id="stream-section" data-adv><div><h2>${esc(t("stream_title"))}</h2><div class="sub">${esc(t("stream_hint"))}</div></div>
         ${switchRow("stream", t("stream_on"))}${body}</section>`;
   }
 
@@ -1904,9 +1904,9 @@
         ${S.cfg.history_keep ? choiceRow("history_days", t("hist_days"), [["7", t("hist_d7")], ["30", t("hist_d30")], ["90", t("hist_d90")], ["0", t("hist_d0")]]) : ""}
       </section>
       ${privacyHTML()}
-      <section id="timeline-section"><div><h2>${esc(t("tl_title"))}</h2><div class="sub">${esc(t("tl_hint"))}</div></div><div id="timeline-list">${timelineHTML()}</div></section>
+      <section id="timeline-section" data-adv><div><h2>${esc(t("tl_title"))}</h2><div class="sub">${esc(t("tl_hint"))}</div></div><div id="timeline-list">${timelineHTML()}</div></section>
       ${storyHTML()}
-      <section id="recap-section"><div><h2>${esc(t("recap_title"))}</h2><div class="sub">${esc(t("recap_hint"))}</div></div>
+      <section id="recap-section" data-adv><div><h2>${esc(t("recap_title"))}</h2><div class="sub">${esc(t("recap_hint"))}</div></div>
         ${switchRow("recap_auto", t("recap_auto"), t("recap_auto_desc"))}
         <div id="recap-list">${recapListHTML()}</div>
       </section>
@@ -1942,7 +1942,7 @@
   }
   // 劇情書（2.16.0）：劇情對話框讀到的句子，照遊戲分本、照時間排
   function storyHTML() {
-    return `<section id="story-section"><div><h2>${esc(t("sb_title"))}</h2><div class="sub">${esc(t("sb_hint"))}</div></div>
+    return `<section id="story-section" data-adv><div><h2>${esc(t("sb_title"))}</h2><div class="sub">${esc(t("sb_hint"))}</div></div>
         ${switchRow("story_book", t("sb_keep"), t("sb_keep_desc"))}<div id="story-body">${storyBodyHTML()}</div></section>`;
   }
   function storyBodyHTML() {
@@ -1988,10 +1988,10 @@
         ${switchRow("review_remind", t("rm_title"), t("rm_desc"))}
       </section>
       <section id="review-section"><div><h2>${esc(t("learn_review"))}</h2></div>${reviewHTML(wb)}</section>
-      <section id="stats-section"><div><h2>${esc(t("lst_title"))}</h2></div>${statsHTML()}</section>
-      <section id="quiz-section"><div><h2>${esc(t("qz_title"))}</h2><div class="sub">${esc(t("qz_hint"))}</div></div>${quizHTML()}</section>
-      <section id="practice-section"><div><h2>${esc(t("pr_title"))}</h2><div class="sub">${esc(t("pr_hint"))}</div></div>${practiceHTML()}</section>
-      <section id="sent-section"><div><h2>${esc(t("se_title"))}</h2><div class="sub">${esc(t("se_hint"))}</div></div>${sentencesHTML()}</section>
+      <section id="stats-section" data-adv><div><h2>${esc(t("lst_title"))}</h2></div>${statsHTML()}</section>
+      <section id="quiz-section" data-adv><div><h2>${esc(t("qz_title"))}</h2><div class="sub">${esc(t("qz_hint"))}</div></div>${quizHTML()}</section>
+      <section id="practice-section" data-adv><div><h2>${esc(t("pr_title"))}</h2><div class="sub">${esc(t("pr_hint"))}</div></div>${practiceHTML()}</section>
+      <section id="sent-section" data-adv><div><h2>${esc(t("se_title"))}</h2><div class="sub">${esc(t("se_hint"))}</div></div>${sentencesHTML()}</section>
       <section><div><h2>${esc(t("learn_book"))}</h2><div class="sub">${esc(t("learn_book_hint"))}</div></div>
         <input type="text" id="word-q" class="hist-q" maxlength="40" placeholder="${esc(t("learn_search"))}" aria-label="${esc(t("learn_search"))}" value="${esc((S.ui.words && S.ui.words.q) || "")}">
         <div class="hist-list" id="word-list" aria-live="polite">${wordListHTML()}</div>
@@ -2161,27 +2161,33 @@
 
   // 全域快速鍵：按一下那顆鍵帽就開始等新的組合；等的時候先請背景把登記的放掉，免得按到現在那一組直接觸發
   const HOTKEYS = ["overlay", "mic", "copy", "quick", "reply", "pick", "snap", "phrase", "inplace", "private", "clipimg", "keys", "mark"];
+  const HOTKEYS_MAIN = 4;      // 2.22.0：前四組（字幕、麥克風、複製、快速輸入框）放在「快速鍵」；其他的放進「更多設定」裡的「其他快速鍵」
   const comboHTML = (combo) => combo.split("+").map((k) => `<kbd>${esc(k)}</kbd>`).join("");
+  function hotkeyRow(name) {
+    const hk = S.hotkeys || { available: false, states: {} };
+    const combo = (S.cfg.hotkeys || {})[name] || "", rec = S.ui.hotkeyRec === name, state = (hk.states || {})[name] || "off";
+    const status = rec ? `<div class="hk-state">${esc(t("hk_rec_hint"))}</div>`
+      : !hk.available || !combo ? ""
+      : state === "taken" ? `<div class="hk-state taken">${esc(t("hk_taken"))}</div>`
+      : state === "ok" ? `<div class="hk-state ok">${ICON.check}<span>${esc(t("hk_ok"))}</span></div>` : "";
+    return `<div class="setting-row hotkey-row"><div><div>${esc(t("hk_" + name))}</div><div class="desc">${esc(t("hk_" + name + "_desc"))}</div>${status}</div>
+      <div class="hk-keys">
+        <button class="keycap${rec ? " rec" : ""}${combo ? "" : " empty"}" id="hk-${name}" data-act="hotkey-set" data-name="${name}"
+          aria-label="${esc(t("hk_change", { name: t("hk_" + name), combo: combo || t("hk_none") }))}">${rec ? esc(t("hk_press")) : combo ? comboHTML(combo) : esc(t("hk_none"))}</button>
+        ${combo && !rec ? `<button class="icon-btn" data-act="hotkey-clear" data-name="${name}" aria-label="${esc(t("hk_clear", { name: t("hk_" + name) }))}">${ICON.x}</button>` : `<span class="icon-btn" aria-hidden="true"></span>`}
+      </div></div>`;
+  }
   function hotkeysHTML() {
     const hk = S.hotkeys || { available: false, states: {} };
-    const row = (name) => {
-      const combo = (S.cfg.hotkeys || {})[name] || "", rec = S.ui.hotkeyRec === name, state = (hk.states || {})[name] || "off";
-      const status = rec ? `<div class="hk-state">${esc(t("hk_rec_hint"))}</div>`
-        : !hk.available || !combo ? ""
-        : state === "taken" ? `<div class="hk-state taken">${esc(t("hk_taken"))}</div>`
-        : state === "ok" ? `<div class="hk-state ok">${ICON.check}<span>${esc(t("hk_ok"))}</span></div>` : "";
-      return `<div class="setting-row hotkey-row"><div><div>${esc(t("hk_" + name))}</div><div class="desc">${esc(t("hk_" + name + "_desc"))}</div>${status}</div>
-        <div class="hk-keys">
-          <button class="keycap${rec ? " rec" : ""}${combo ? "" : " empty"}" id="hk-${name}" data-act="hotkey-set" data-name="${name}"
-            aria-label="${esc(t("hk_change", { name: t("hk_" + name), combo: combo || t("hk_none") }))}">${rec ? esc(t("hk_press")) : combo ? comboHTML(combo) : esc(t("hk_none"))}</button>
-          ${combo && !rec ? `<button class="icon-btn" data-act="hotkey-clear" data-name="${name}" aria-label="${esc(t("hk_clear", { name: t("hk_" + name) }))}">${ICON.x}</button>` : `<span class="icon-btn" aria-hidden="true"></span>`}
-        </div></div>`;
-    };
     return (hk.available ? "" : `<div class="note">${ICON.info}<span>${esc(t("hk_unavailable"))}</span></div>`)
-      + HOTKEYS.map(row).join("")
-      + switchRow("pick_copy", t("pick_copy"), t("pick_copy_desc"))
+      + HOTKEYS.slice(0, HOTKEYS_MAIN).map(hotkeyRow).join("")
       + `<div class="btn-row"><button class="ghost" data-act="quick-try">${esc(t("hk_try"))}</button>
           <button class="ghost" data-act="hotkey-reset">${esc(t("hk_reset"))}</button></div>`;
+  }
+  function moreHotkeysHTML() {
+    return `<section data-kw="kw_hotkeys" data-adv><div><h2>${esc(t("hk_more_title"))}</h2></div>
+      ${HOTKEYS.slice(HOTKEYS_MAIN).map(hotkeyRow).join("")}
+      ${switchRow("pick_copy", t("pick_copy"), t("pick_copy_desc"))}</section>`;
   }
 
   // 手把快捷鍵（2.17.0）：按住 Back（或 LB＋RB）再按一顆鍵
@@ -2191,7 +2197,7 @@
     const rows = on ? HOTKEYS.map((name) => `<div class="setting-row choice"><label for="pad-${name}">${esc(t("hk_" + name))}</label>
         <select id="pad-${name}" data-pad="${name}"><option value="">${esc(t("hk_none"))}</option>${PAD_COMBOS.map((c) =>
           `<option value="${c}" ${keys[name] === c ? "selected" : ""} ${keys[name] !== c && Object.values(keys).indexOf(c) >= 0 ? "disabled" : ""}>${esc(c)}</option>`).join("")}</select></div>`).join("") : "";
-    return `<section id="gamepad-section" data-kw="kw_hotkeys"><div><h2>${esc(t("pad_title"))}</h2><div class="sub">${esc(t("pad_hint"))}</div></div>
+    return `<section id="gamepad-section" data-kw="kw_hotkeys" data-adv><div><h2>${esc(t("pad_title"))}</h2><div class="sub">${esc(t("pad_hint"))}</div></div>
         ${switchRow("gamepad_on", t("pad_on"), t("pad_on_desc"))}
         ${on && pad.available === false ? `<div class="note warn">${ICON.info}<span>${esc(t("pad_none"))}</span></div>` : ""}
         ${rows}
@@ -2267,7 +2273,7 @@
         <span class="mark-text">${esc(k.translated || k.original || t("mk_empty_line"))}</span>
         <button class="icon-btn" data-act="mark-remove" data-id="${k.id}" aria-label="${esc(t("mk_remove"))}">${ICON.x}</button></li>`).join("")}</ul>`
       : `<div class="dnote">${esc(key ? t("mk_none_key", { key }) : t("mk_none"))}</div>`;
-    return `<section id="session-section"><div><h2>${esc(t("ss_title"))}</h2><div class="sub">${esc(t("ss_hint"))}</div></div>
+    return `<section id="session-section" data-adv><div><h2>${esc(t("ss_title"))}</h2><div class="sub">${esc(t("ss_hint"))}</div></div>
       <div class="setting-row"><div><div>${esc(t("mk_title"))}</div><div class="desc">${esc(t("mk_desc"))}</div></div>
         <button class="ghost" data-act="mark-add">${esc(t("mk_add"))}</button></div>
       ${list}
@@ -2329,14 +2335,14 @@
   function saverHTML() {
     const sv = S.saver || {};
     const state = sv.on ? "bs_state_on" : (sv.battery === true ? "bs_state_battery" : (sv.battery === false ? "bs_state_ac" : "bs_state_none"));
-    return `<section id="saver-section"><div><h2>${esc(t("bs_title"))}</h2><div class="sub">${esc(t("bs_hint"))}</div></div>
+    return `<section id="saver-section" data-adv><div><h2>${esc(t("bs_title"))}</h2><div class="sub">${esc(t("bs_hint"))}</div></div>
       ${switchRow("battery_saver", t("bs_switch"), t("bs_desc"))}
       <div class="dnote" id="saver-state">${esc(t(state))}</div></section>`;
   }
   // 敏感資料：遮蔽、加密（2.21.0）
   function privacyHTML() {
     const locked = ((S.history || {}).locked || 0) > 0 || !!S.wordLocked;
-    return `<section id="privacy-section"><div><h2>${esc(t("rx_title"))}</h2><div class="sub">${esc(t("rx_hint"))}</div></div>
+    return `<section id="privacy-section" data-adv><div><h2>${esc(t("rx_title"))}</h2><div class="sub">${esc(t("rx_hint"))}</div></div>
       ${switchRow("redact", t("rx_switch"), t("rx_desc"))}
       ${S.secure ? switchRow("encrypt_data", t("ec_switch"), t("ec_desc")) : `<div class="dnote">${esc(t("ec_unavailable"))}</div>`}
       ${locked ? `<div class="note warn">${ICON.info}<span>${esc(t("ec_locked"))}</span></div>` : ""}</section>`;
@@ -2353,10 +2359,10 @@
       <section><div><h2>${esc(t("ui_title"))}</h2><div class="sub">${esc(t("ui_hint"))}</div></div>${uiLangsHTML()}</section>
       <section><div><h2>${esc(t("trans_title"))}</h2><div class="sub">${esc(t("trans_hint"))}</div></div>${pairSelectHTML()}${S.cfg.their_auto ? autoLangsHTML() : ""}</section>
       <section><div><h2>${esc(t("theme_title"))}</h2><div class="sub">${esc(t("theme_hint"))}</div></div>${themeHTML()}</section>
-      <section id="recommend-section">${recommendHTML()}</section>
-      <section id="profile-section"><div><h2>${esc(t("pf_title"))}</h2><div class="sub">${esc(t("pf_hint"))}</div></div><div id="profile-list">${profilesHTML()}</div></section>
+      <section id="recommend-section" data-adv>${recommendHTML()}</section>
+      <section id="profile-section" data-adv><div><h2>${esc(t("pf_title"))}</h2><div class="sub">${esc(t("pf_hint"))}</div></div><div id="profile-list">${profilesHTML()}</div></section>
       ${saverHTML()}
-      <section data-kw="kw_record"><div><h2>${esc(t("rec_title"))}</h2><div class="sub">${esc(t("rec_hint"))}</div></div>${recordHTML()}</section>
+      <section data-kw="kw_record" data-adv><div><h2>${esc(t("rec_title"))}</h2><div class="sub">${esc(t("rec_hint"))}</div></div>${recordHTML()}</section>
       ${sessionHTML()}
       <section data-kw="kw_window"><h2>${esc(t("window_title"))}</h2>
         ${S.canWindow ? switchRow("on_top", t("on_top")) : ""}
@@ -2365,11 +2371,12 @@
         ${switchRow("copy_spoken", t("copy_spoken"))}
       </section>
       <section data-kw="kw_hotkeys"><div><h2>${esc(t("hk_title"))}</h2><div class="sub">${esc(t("hk_hint"))}</div></div>${hotkeysHTML()}</section>
+      ${moreHotkeysHTML()}
       ${gamepadHTML()}
-      <section id="phrase-section"><div><h2>${esc(t("ph_title"))}</h2><div class="sub">${esc(t("ph_hint"))}</div></div>${phrasebookHTML()}</section>
-      <section><div><h2>${esc(t("al_title"))}</h2><div class="sub">${esc(t("al_hint"))}</div></div>${alertHTML()}</section>
-      <section data-kw="kw_backup"><div><h2>${esc(t("set_title"))}</h2><div class="sub">${esc(t("set_hint"))}</div></div>${settingsFileHTML()}</section>
-      <section><div class="btn-row"><button class="ghost" data-act="rerun-setup">${esc(t("rerun_setup"))}</button></div></section>`;
+      <section id="phrase-section" data-adv><div><h2>${esc(t("ph_title"))}</h2><div class="sub">${esc(t("ph_hint"))}</div></div>${phrasebookHTML()}</section>
+      <section data-adv><div><h2>${esc(t("al_title"))}</h2><div class="sub">${esc(t("al_hint"))}</div></div>${alertHTML()}</section>
+      <section data-kw="kw_backup" data-adv><div><h2>${esc(t("set_title"))}</h2><div class="sub">${esc(t("set_hint"))}</div></div>${settingsFileHTML()}</section>
+      <section data-adv><div class="btn-row"><button class="ghost" data-act="rerun-setup">${esc(t("rerun_setup"))}</button></div></section>`;
   }
 
   // 每一版改了什麼：用現在的介面語言，沒有那個語言就用英文
@@ -2450,6 +2457,7 @@
       ? `[data-act="${active.dataset.act}"]` + ["key", "value", "code", "q", "tone", "id", "pack", "exe", "work"].filter((k) => active.dataset[k] != null).map((k) => `[data-${k}="${CSS.escape(active.dataset[k])}"]`).join("") : "";
     const typed = [...page.querySelectorAll("input[id]:not([type=range]):not([type=file]), textarea[id]")].map((el) => [el.id, el.value]);
     page.innerHTML = pageHTML(S.ui.tab);
+    foldAdvanced(page, S.ui.tab);
     S.ui.sIndex = null;      // 畫面的內容變了：搜尋用的索引下次要找的時候再重做
     $("settings-bar").hidden = !searchable(S.ui.tab);
     if (S.ui.tab !== "about" && S.ui.tab !== "help" && S.ui.tab !== "health" && S.ui.tab !== "storage") page.insertAdjacentHTML("beforeend", `<div class="autosave">${ICON.check}<span>${esc(t("autosave"))}</span></div>`);
@@ -2461,6 +2469,24 @@
     paintLevels();
     placeSaved();
     if (S.ui.tab === "overlay" && !S.ui.preview) refreshPreview();
+  }
+
+  // 2.22.0：每一頁先只放平常會動到的設定；標了 data-adv 的區（直播、字幕牆、統計、備份…）收進最下面的「更多設定」，
+  // 按一下才展開。這一頁開著的期間記得展開過（重畫不會又收起來）。搜尋照樣找得到，跳過去的時候會自己展開（sqMark）。
+  function foldAdvanced(page, tab) {
+    const adv = [...page.querySelectorAll("section[data-adv]")];
+    if (!adv.length) return;
+    const box = document.createElement("details");
+    box.className = "adv-fold";
+    box.id = "adv-fold";
+    box.open = !!(S.ui.advOpen || {})[tab];
+    const names = adv.map(sectionTitle).filter(Boolean);
+    box.innerHTML = `<summary><span class="adv-title">${esc(t("adv_more", { n: adv.length }))}</span>
+      <span class="adv-names">${esc(names.join(" · "))}</span></summary><div class="adv-body"></div>`;
+    const body = box.querySelector(".adv-body");
+    adv.forEach((sec) => body.appendChild(sec));
+    page.appendChild(box);
+    box.addEventListener("toggle", () => { S.ui.advOpen = { ...(S.ui.advOpen || {}), [tab]: box.open }; });
   }
 
   function renderSettings() { renderRail(); renderSettingsPage(); }
@@ -2570,6 +2596,8 @@
     if (!f || f.tab !== S.ui.tab || Date.now() > f.until) return;
     const page = $("settings-page"), sec = [...page.querySelectorAll("section")].find((el) => sectionTitle(el) === f.title);
     if (!sec) return;      // 這一區還沒畫出來（資料還在載入）：等下一次重畫
+    const folded = sec.closest("details.adv-fold");      // 收在「更多設定」裡：先展開，才捲得過去
+    if (folded && !folded.open) { folded.open = true; S.ui.advOpen = { ...(S.ui.advOpen || {}), [f.tab]: true }; }
     const first = !f.shownAt;
     if (first) f.shownAt = Date.now();
     const age = Date.now() - f.shownAt;

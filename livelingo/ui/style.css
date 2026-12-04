@@ -345,6 +345,20 @@ pre.raw { margin: 4px 0 0; max-height: 140px; overflow: auto; padding: 8px 10px;
 .sq-meta b { color: var(--accent); font-weight: 600; }
 .page .found { outline: 2px solid var(--accent); outline-offset: 4px; }      /* 搜尋跳過來的那一區（或那一列），框一下讓人看到在哪 */
 .page section.found { outline-offset: 8px; border-radius: 12px; }
+/* 2.22.0「更多設定」：每一頁平常用不到的區收在最下面，按一下展開 */
+.adv-fold { border: 1px solid var(--line); border-radius: 12px; }
+.adv-fold > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 14px 40px; position: relative; border-radius: 12px; }
+.adv-fold > summary::-webkit-details-marker { display: none; }
+.adv-fold > summary::before { content: ""; position: absolute; left: 18px; top: 19px; width: 7px; height: 7px; border-right: 2px solid var(--dim); border-bottom: 2px solid var(--dim); transform: rotate(-45deg); transition: transform 0.15s; }
+.adv-fold[open] > summary::before { transform: rotate(45deg); top: 17px; }
+.adv-fold > summary:hover { background: var(--surface-2); }
+.adv-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.adv-title { font-weight: 700; font-size: 15px; }
+.adv-names { font-size: 12.5px; color: var(--dim); line-height: 1.5; overflow-wrap: anywhere; }
+.adv-fold[open] .adv-names { display: none; }
+.adv-body { display: flex; flex-direction: column; gap: 24px; padding: 8px 16px 18px; }
+@media (prefers-reduced-motion: reduce) { .adv-fold > summary::before { transition: none; } }
+@media (max-width: 560px) { .adv-body { padding: 8px 10px 14px; } .adv-fold > summary { padding-right: 12px; } }
 .device { min-height: 60px; width: 100%; padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); text-align: left; display: flex; align-items: center; gap: 12px; }
 .device[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
 .device .box { width: 18px; height: 18px; flex: none; border-radius: 5px; border: 2px solid var(--faint); display: flex; align-items: center; justify-content: center; }
@@ -537,6 +551,7 @@ pre.raw { margin: 4px 0 0; max-height: 140px; overflow: auto; padding: 8px 10px;
 .hk-state.ok { color: var(--accent); }
 .hk-state.taken { color: var(--me); }
 .hk-keys span.icon-btn { visibility: hidden; }
+@media (max-width: 560px) { .hotkey-row { flex-wrap: wrap; } .hotkey-row > div:first-child { flex: 1 1 100%; } .hk-keys { margin-left: auto; } }      /* 視窗很窄：按鍵換到說明下面一行，不會超出邊界 */
 
 /* 對話歷史 */
 .hist-q { width: 100%; }
