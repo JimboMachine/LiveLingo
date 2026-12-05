@@ -13,7 +13,7 @@
     hotkeys: { available: false, states: {}, defaults: {} },
     history: { count: 0, bytes: 0 },
     tips: [], profiles: [], saver: { on: false, battery: null }, safeMode: false, secure: false, words: {}, wordbook: { count: 0, due: 0 }, recaps: { count: 0, state: "off" }, filesubs: { busy: false, job: null, result: null },
-    ui: { langOpen: false, fixing: null, tab: "audio", wz: 0, devices: null, levels: null, ocr: null, tryId: null }
+    ui: { langOpen: false, fixing: null, tab: "audio", wz: 1, devices: null, levels: null, ocr: null }
   };
 
   // ---------------------------------------------------------------- 小工具
@@ -197,13 +197,11 @@
     const root = document.documentElement, dark = isDark();
     root.dataset.theme = dark ? "dark" : "light";
     if (S.cfg.accent && S.cfg.accent !== "mint") root.dataset.accent = S.cfg.accent; else delete root.dataset.accent;
-    // 外觀選項（2.20.0）：色盲友善配色、減少動畫、字體縮放、迷你模式
+    // 外觀選項（2.20.0）：色盲友善配色、減少動畫、字體縮放
     if (S.cfg.colorblind) root.dataset.cb = "1"; else delete root.dataset.cb;
     if (S.cfg.reduce_motion) root.dataset.motion = "reduce"; else delete root.dataset.motion;
     const scale = Number(S.cfg.ui_scale) || 100;
     root.style.zoom = scale === 100 ? "" : String(scale / 100);
-    const appEl = document.getElementById("app");
-    if (appEl) { if (S.cfg.mini) appEl.dataset.mini = "1"; else delete appEl.dataset.mini; }
     // Windows 的標題列也換成同一個顏色
     const css = getComputedStyle(root), hex = (name) => css.getPropertyValue(name).trim();
     const chrome = { caption: hex("--surface"), text: hex("--text"), dark };
@@ -221,7 +219,6 @@
       ${choiceRow("ui_scale", t("lk_scale"), [["90", "90%"], ["100", "100%"], ["115", "115%"], ["130", "130%"], ["150", "150%"]])}
       ${switchRow("colorblind", t("lk_cb"), t("lk_cb_desc"))}
       ${switchRow("reduce_motion", t("lk_motion"), t("lk_motion_desc"))}
-      ${S.canWindow ? switchRow("mini", t("lk_mini"), t("lk_mini_desc")) : ""}
       ${S.canWindow ? switchRow("tray_lang", t("lk_tray"), t("lk_tray_desc")) : ""}`;
   }
 
@@ -250,20 +247,6 @@
   }
 
   // 多份設定檔（2.20.0）
-  function profilesHTML() {
-    const names = S.profiles || [];
-    const list = names.length ? `<ul class="pf-list">${names.map((n) => `<li><span>${esc(n)}</span>
-        <button class="ghost small" data-act="pf-apply" data-name="${esc(n)}">${esc(t("pf_apply"))}</button>
-        <button class="icon-btn" data-act="pf-remove" data-name="${esc(n)}" aria-label="${esc(t("pf_remove", { name: n }))}" title="${esc(t("pf_remove", { name: n }))}">${ICON.x}</button></li>`).join("")}</ul>`
-      : `<div class="dnote">${esc(t("pf_none"))}</div>`;
-    return `${list}<div class="setting-row"><input type="text" id="pf-name" maxlength="30" placeholder="${esc(t("pf_name_ph"))}" aria-label="${esc(t("pf_name_ph"))}">
-      <button class="ghost" data-act="pf-save">${esc(t("pf_save"))}</button></div>`;
-  }
-  function paintProfiles() {
-    const box = $("profile-list");
-    if (box && S.view === "settings" && S.ui.tab === "general") box.innerHTML = profilesHTML();
-  }
-
   // 歷史時間軸（2.20.0）：一段一段的對話，點一段展開
   async function loadTimeline() {
     const r = await get("/api/timeline");
@@ -288,6 +271,8 @@
           <span class="tl-time">${esc(day(x.start))} ${esc(clock(x.start))}–${esc(clock(x.end))}</span>
           <span class="dim">${esc(t("tl_count", { n: x.count, them: x.them, me: x.me }))}</span>
           <span class="tl-preview">${esc(x.preview)}</span></button>
+        <div class="tl-export"><span class="dim small">${esc(t("tl_export"))}</span>${["txt", "srt", "docx", "md"].map((k) =>
+          `<button class="ghost small" data-act="tl-export" data-id="${esc(x.id)}" data-kind="${k}">${esc(t("ex_" + k))}</button>`).join("")}</div>
         ${open ? `<div class="tl-lines">${x.lines.map((l) => `<div class="tl-line" data-who="${esc(l.who)}"><span class="dim small">${esc(clock(l.at))} ${esc(t("who_" + l.who))}</span> ${esc(l.translated || l.original)}${l.translated && l.original && l.original !== l.translated ? `<div class="dim small">${esc(l.original)}</div>` : ""}</div>`).join("")}</div>` : ""}</div>`;
     }).join("");
   }
@@ -359,13 +344,14 @@
     }).join("");
     $("source-cards").innerHTML = html;
     paintVu();
+    renderRun();
+    renderMode();
+    renderHint();
     renderMicRow();
-    renderScenarios();
     renderNameRow();
     renderAbbrRow();
     renderVoiceNameRow();
     renderSlowRow();
-    renderPausedRow();
     renderSafeRow();
     renderPrivate();
     const row = $("region-row");
@@ -380,6 +366,82 @@
         : `<span>${esc(t("region_now", { w: r.width, h: r.height }))} · <button data-act="region" data-id="${esc(r.id)}">${esc(t("region_change"))}</button></span>`)
       : "<span></span>")
       + (S.messages.length ? `<button data-act="clear">${esc(t("clear"))}</button>` : "");
+  }
+
+  // ---------------------------------------------------------------- 2.23.0：開始翻譯、模式、提示
+
+  // 主畫面的大按鈕：沒在翻的時候是「開始翻譯」（打開第一次設定選好的來源），翻的時候變小、變成「停止」。
+  // 三張來源卡片（看裝置、音量、個別開關）收在「詳細」裡，平常不出現。
+  const RUN_KEYS = ["screen", "listen", "mic"];
+  function running() { return RUN_KEYS.some((k) => (S.sources[k] || {}).on); }
+  function runWhat(keys) { return keys.map((k) => t("run_" + k)).join(t("run_and")); }
+  function renderRun() {
+    const row = $("run-row"), cards = $("source-cards");
+    if (!row || !S.cfg) return;
+    const on = running(), busy = RUN_KEYS.some((k) => (S.sources[k] || {}).busy);
+    const want = RUN_KEYS.filter((k) => (S.cfg.start_sources || {})[k]);
+    const live = RUN_KEYS.filter((k) => (S.sources[k] || {}).on);
+    const small = on || S.messages.length > 0;
+    row.dataset.on = on ? "true" : "false";
+    row.dataset.small = small ? "true" : "false";
+    const pick = S.ui.runPick ? `<div class="run-pick" role="group" aria-label="${esc(t("run_pick_title"))}">${RUN_KEYS.map((k) =>
+      `<button class="pill" data-act="run-pick" data-key="${k}" aria-pressed="${!!(S.cfg.start_sources || {})[k]}">${ICON[k] || ""}<span>${esc(t("run_" + k))}</span></button>`).join("")}</div>` : "";
+    row.innerHTML = `<button class="run-btn" data-act="run" ${busy || (!on && !want.length) ? "disabled" : ""} aria-pressed="${on}">
+        <span class="run-main">${esc(t(on ? "run_stop" : "run_start"))}</span>${on || small ? "" : `<span class="run-sub">${esc(want.length ? runWhat(want) : t("run_pick_none"))}</span>`}</button>
+      <div class="run-info">
+        <div class="run-line" ${on || small ? "" : "hidden"}>${on ? `<i class="run-dot" aria-hidden="true"></i>${esc(t("run_on_line", { what: runWhat(live) }))}` : esc(want.length ? t("run_off_line", { what: runWhat(want) }) : t("run_pick_none"))}</div>
+        <div class="run-links"><button class="link" data-act="run-pick-open" aria-expanded="${!!S.ui.runPick}">${esc(t("run_change"))}</button>
+          <button class="link" data-act="run-cards" aria-expanded="${!!S.ui.runCards}">${esc(t("run_details"))}</button></div>
+        ${pick}
+      </div>`;
+    if (cards) cards.hidden = !S.ui.runCards;
+  }
+
+  // 模式選單：內建的四個（以前的情境卡）＋自己存的（以前的「多份設定檔」）
+  const MODES = ["game", "video", "call", "stream"];
+  function modeLabel() {
+    const name = (S.cfg && S.cfg.mode_name) || "";
+    if (MODES.indexOf(name) >= 0) return t("scen_" + name);
+    return name || t("mode_custom");
+  }
+  function renderMode() {
+    const btn = $("mode-btn"), menu = $("mode-menu");
+    if (!btn || !S.cfg) return;
+    btn.innerHTML = `<span class="dim">${esc(t("mode_label"))}</span><b>${esc(modeLabel())}</b><svg aria-hidden="true" class="dim-stroke" width="14" height="14" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>`;
+    btn.setAttribute("aria-expanded", S.ui.modeOpen ? "true" : "false");
+    menu.hidden = !S.ui.modeOpen;
+    if (!S.ui.modeOpen) { menu.innerHTML = ""; return; }
+    const now = S.cfg.mode_name || "";
+    const mine = S.profiles || [];
+    menu.innerHTML = `<div class="mode-group">${MODES.map((n) => `<button class="mode-item" data-act="mode-apply" data-name="${n}" aria-pressed="${now === n}">
+        <span>${esc(t("scen_" + n))}</span><span class="dim small">${esc(t("scen_" + n + "_desc"))}</span></button>`).join("")}</div>
+      ${mine.length ? `<div class="mode-group"><div class="dim small">${esc(t("mode_mine"))}</div>${mine.map((n) => `<div class="mode-row">
+        <button class="mode-item" data-act="mode-apply" data-name="${esc(n)}" aria-pressed="${now === n}"><span>${esc(n)}</span></button>
+        <button class="icon-btn" data-act="mode-remove" data-name="${esc(n)}" aria-label="${esc(t("mode_remove", { name: n }))}" title="${esc(t("mode_remove", { name: n }))}">${ICON.x}</button></div>`).join("")}</div>` : ""}
+      <div class="mode-save"><input type="text" id="mode-name" maxlength="30" placeholder="${esc(t("mode_name_ph"))}" aria-label="${esc(t("mode_name_ph"))}">
+        <button class="ghost" data-act="mode-save">${esc(t("mode_save"))}</button></div>`;
+  }
+
+  // 用到才出現的提示：一次只出一句，按「知道了」就不再出現。第一次用只會碰到「開關字幕」和「快速輸入框」兩句，
+  // 其他的等用到相關的功能才出現（開麥克風、我的翻譯複製好了、讀畫面）。
+  const HINTS = [
+    { name: "overlay", key: "overlay", when: () => running() && S.cfg.overlay },
+    { name: "quick", key: "quick", when: () => S.messages.some((m) => m.who !== "me" && m.translated) },
+    { name: "mic", key: "mic", when: () => (S.sources.mic || {}).on },
+    { name: "copy", key: "copy", when: () => S.messages.some((m) => m.who === "me" && m.copied) },
+    { name: "snap", key: "snap", when: () => (S.sources.screen || {}).on && (S.cfg.hints_seen || []).indexOf("overlay") >= 0 },
+  ];
+  function renderHint() {
+    const bar = $("hint-bar");
+    if (!bar || !S.cfg) return;
+    const seen = S.cfg.hints_seen || [], keys = S.cfg.hotkeys || {};
+    const h = S.view === "main" && S.phase === "ready" && HINTS.find((x) => seen.indexOf(x.name) < 0 && keys[x.key] && x.when());
+    if (!h) { bar.hidden = true; bar.innerHTML = ""; S.ui.hint = null; return; }
+    if (S.ui.hint === h.name && !bar.hidden) return;
+    S.ui.hint = h.name;
+    const combo = String(keys[h.key]).split("+").map((k) => `<kbd>${esc(k)}</kbd>`).join("+");
+    bar.innerHTML = `<span>${esc(t("hint_" + h.name)).replace("{key}", combo)}</span><button class="link" data-act="hint-ok" data-name="${h.name}">${esc(t("hint_ok"))}</button>`;
+    bar.hidden = false;
   }
 
   function paintVu() {
@@ -455,6 +517,7 @@
 
   function renderRecord() {
     const r = S.record, btn = $("btn-record");
+    if (!btn) return;      // 2.23.0：主畫面不再有「記錄字幕」按鈕，存檔改在歷史頁「匯出這一段」
     btn.setAttribute("aria-pressed", r.on ? "true" : "false");
     btn.title = t(r.on ? "rec_stop" : "rec_start");
     btn.disabled = !!r.saving;
@@ -475,8 +538,7 @@
   function recordHTML() {
     return `<div class="setting-row"><div><div>${esc(t("rec_folder"))}</div><div class="desc path">${esc(S.record.folder)}</div></div></div>
       <div class="btn-row">${S.canWindow ? `<button class="ghost" data-act="rec-choose">${esc(t("rec_choose"))}</button>` : ""}
-        <button class="ghost" data-act="rec-open" data-what="folder">${esc(t("rec_open_folder"))}</button></div>
-      ${switchRow("transcript_original", t("rec_original"), t("rec_original_desc"))}`;
+        <button class="ghost" data-act="rec-open" data-what="folder">${esc(t("rec_open_folder"))}</button></div>`;
   }
 
   function renderLangs() {
@@ -674,9 +736,8 @@
     const box = $("messages");
     box.innerHTML = "";
     if (!S.messages.length) {
-      const step = (n, text) => `<li><i>${n}</i><span>${esc(text)}</span></li>`;
       box.innerHTML = `<div class="empty">${MARK}<b>${esc(t("empty_title"))}</b>
-        <ol>${step(1, t("empty_s1"))}${step(2, t("empty_s2"))}${step(3, t("empty_s3"))}</ol>
+        <p class="dim">${esc(t("empty_line"))}</p>
         <button class="ghost" data-act="try-one">${esc(t("try_one"))}</button></div>`;
       return;
     }
@@ -694,7 +755,7 @@
     return note;
   }
 
-  function devicesHTML() {
+  function devicesHTML(only) {      // only：只顯示這幾組（第一次設定第 3 頁只放選了的：speakers / microphones）
     const dv = S.ui.devices;
     if (!dv) return `<div class="note">${ICON.info}<span>${esc(t("dev_loading"))}</span></div>`;
     if (!dv.ok) return `<div class="note warn">${ICON.info}<span>${esc(t("dev_error", { error: why(dv.error, true) }))}${rawFold("devices", dv.error)}</span></div>`;
@@ -710,6 +771,11 @@
         </button>`;
       }).join("");
     };
+    const show = (g) => !only || only.indexOf(g) >= 0;
+    if (only) return `${show("speakers") ? `<section><div><h2>${esc(t("wz_src_listen"))}</h2><div class="sub">${esc(t("wz_listen_tip"))}</div></div>
+        ${list("speakers", dv.speakers, S.cfg.speaker_device, "speaker")}</section>` : ""}
+      ${show("microphones") ? `<section><div><h2>${esc(t("wz_src_mic"))}</h2><div class="sub">${esc(t("wz_mic_tip"))}</div></div>
+        ${list("microphones", dv.microphones, S.cfg.mic_device, "mic")}${micNoticeHTML()}</section>` : ""}`;
     return `
       <section><div><h2>${esc(t("out_title"))}</h2><div class="sub">${esc(t("out_hint"))}</div></div>
         ${list("speakers", dv.speakers, S.cfg.speaker_device, "speaker")}</section>
@@ -842,29 +908,23 @@
 
   // 聲音設定頁下半：辨識要快還是準、多小聲算說話、停多久算說完、回音、按住才說話（第一次設定的精靈不放這些）
   // 聽到的句子先整理（2.15.0）：切成兩半的接回去、只有語助詞的不出、粵語
-  // 說話直接送進遊戲聊天（2.17.0，預設關）
+  // 說話直接貼進遊戲聊天（2.17.0，預設關；2.23.0 起只貼上不送出，Enter 自己按）
   function chatSendHTML() {
     const on = !!S.cfg.chat_send;
     return `<section id="chat-send-section" data-adv><div><h2>${esc(t("cs2_title"))}</h2><div class="sub">${esc(t("cs2_hint"))}</div></div>
         ${switchRow("chat_send", t("cs2_on"), t("cs2_on_desc"))}
         ${on ? `<div class="note warn">${ICON.info}<span>${esc(t("cs2_warn"))}</span></div>
-          ${choiceRow("chat_send_open", t("cs2_open"), [["enter", "Enter"], ["slash", "/"], ["t", "T"], ["none", t("cs2_open_none")]])}
-          ${switchRow("chat_send_enter", t("cs2_enter"))}` : ""}</section>`;
+          ${choiceRow("chat_send_open", t("cs2_open"), [["enter", "Enter"], ["slash", "/"], ["t", "T"], ["none", t("cs2_open_none")]])}` : ""}</section>`;
   }
-  // 語音小幫手（2.18.0）：降噪、自動選設定、語氣圖示、語音指令、自我介紹、講太快提醒
+  // 語音小幫手（2.18.0）：降噪、自動選設定、語氣圖示、自我介紹、講太快提醒
   function voiceHelpHTML() {
     const picked = Number(S.cfg.speech_picked || 0);
-    const cmds = (S.voiceCmds || {})[S.cfg.ui_lang] || (S.voiceCmds || {}).en || {};
-    const cmdList = ["pause", "resume", "again", "clear", "overlay", "mark", "copy"].filter((c) => cmds[c])
-      .map((c) => `<li><b>「${esc(cmds[c])}」</b> ${esc(t("vc_" + c))}</li>`).join("");
     return `<section id="voice-help-section" data-adv><div><h2>${esc(t("vh_title"))}</h2><div class="sub">${esc(t("vh_hint"))}</div></div>
       ${switchRow("denoise", t("dn_title"), t("dn_desc"))}
       ${switchRow("speech_autopick", t("sp_title"), t("sp_desc"))}
       ${S.cfg.speech_autopick ? `<div class="setting-row"><div><div class="desc">${esc(picked ? t("sp_result", { s: picked.toFixed(2) }) : t("sp_none"))}</div></div>
         <button class="ghost" data-act="speed-pick">${esc(t("sp_again"))}</button></div>` : ""}
       ${switchRow("tone_icons", t("tn_title"), t("tn_desc"))}
-      ${switchRow("voice_commands", t("vc_title"), t("vc_desc"))}
-      ${S.cfg.voice_commands ? `<ul class="vc-list">${cmdList}</ul>` : ""}
       ${switchRow("intro_suggest", t("vn_title"), t("vn_desc"))}
       ${switchRow("slow_tip", t("sl_title"), t("sl_desc"))}</section>`;
   }
@@ -946,7 +1006,7 @@
 
   function refreshDevicePanels() {
     if (S.view === "settings" && S.ui.tab === "audio") renderSettingsPage();
-    if (S.view === "wizard" && S.ui.wz === 1) renderWizard();
+    if (S.view === "wizard" && S.ui.wz === 3) renderWizard();
   }
 
   // ---------------------------------------------------------------- 設定
@@ -970,20 +1030,6 @@
       <div class="grow"></div>
       ${item("help", "nav_help", "help")}
       ${item("about", "nav_about", "info")}`;
-  }
-
-  // 首頁的情境卡（2.14.0）：一次換好一整組設定；跟現在的設定和來源一樣的那一張亮著
-  const SCEN_ICON = { game: "screen", video: "film", call: "mic", stream: "bubble" };
-  function renderScenarios() {
-    const row = $("scen-row");
-    if (!row) return;
-    const defs = S.scenarios || {}, names = Object.keys(defs);
-    row.hidden = !names.length || !S.cfg;
-    const now = (name) => {
-      const d = defs[name];
-      return Object.keys(d.config).every((k) => S.cfg[k] === d.config[k]) && Object.keys(d.sources).every((k) => !!(S.sources[k] || {}).on === d.sources[k]);
-    };
-    row.innerHTML = `<span class="dim small">${esc(t("scen_label"))}</span>` + names.map((n) => `<button class="pill scen" data-act="scenario" data-value="${n}" aria-pressed="${now(n)}" title="${esc(t("scen_" + n + "_desc"))}">${ICON[SCEN_ICON[n]] || ""}<span>${esc(t("scen_" + n))}</span></button>`).join("");
   }
 
   // 名字建議：對方一直提到的遊戲 ID，問一次要不要固定不翻
@@ -1358,15 +1404,10 @@
       <section id="ocr-fix-section">${switchRow("ocr_fix", t("ocrfix_title"), t("ocrfix_desc"))}</section>` + imageHTML() + gameToolsHTML() + profileHTML() + albumHTML();
   }
 
-  // 2.17.0：圖片翻譯（拖進來、選檔案、剪貼簿、攝影機）
+  // 2.17.0：圖片翻譯（拖進來、選檔案）
   function imageHTML() {
-    const cam = Number(S.cfg.camera_index) || 0, wait = S.ui.camCount;
     return `<section id="image-section" data-adv><div><h2>${esc(t("img_title"))}</h2><div class="sub">${esc(t("img_hint"))}</div></div>
-        <div class="btn-row"><label class="ghost file-btn">${esc(t("img_choose"))}<input type="file" id="img-file" accept="image/*" hidden></label>
-          <button class="ghost" data-act="clip-image">${esc(t("img_clip"))}</button>
-          <button class="ghost" data-act="camera" ${wait ? "disabled" : ""}>${esc(wait ? t("cam_count", { n: wait }) : t("cam_shoot"))}</button></div>
-        <div class="setting-row choice"><div>${esc(t("cam_which"))}</div><div class="pills">${[0, 1, 2].map((n) =>
-          `<button class="pill" data-act="camera-index" data-value="${n}" aria-pressed="${cam === n}">${esc(t("cam_n", { n: n + 1 }))}</button>`).join("")}</div></div>
+        <div class="btn-row"><label class="ghost file-btn">${esc(t("img_choose"))}<input type="file" id="img-file" accept="image/*" hidden></label></div>
         <div class="dnote">${esc(t("img_note"))}</div></section>`;
   }
   // 圖片送去翻之前先縮小（最寬 2400、JPEG），伺服器一次只收 8 MB
@@ -1387,7 +1428,7 @@
   }
   function imageResult(r) {
     if (r && r.ok) toast(t("img_sent", { n: r.n }), 5000);
-    else toast(t("img_err_" + ((r && ["not_ready", "bad_image", "no_text", "clip_empty", "camera_failed"].indexOf(r.error) >= 0) ? r.error : "bad_image")), 8000, "warn");
+    else toast(t("img_err_" + ((r && ["not_ready", "bad_image", "no_text"].indexOf(r.error) >= 0) ? r.error : "bad_image")), 8000, "warn");
   }
   async function sendImageFile(file) {
     if (!file || !/^image\//.test(file.type || "")) { toast(t("img_err_bad_image"), 6000, "warn"); return; }
@@ -1894,17 +1935,18 @@
         <button class="danger" data-act="hist-clear-yes">${esc(t("hist_clear_yes"))}</button><button class="ghost" data-act="hist-clear-no">${esc(t("cancel"))}</button></div>`;
     }
     return `<div class="hist-tools"><span class="hist-count" id="hist-count">${esc(count)}</span>
-      <button class="ghost" data-act="hist-export" ${h.total ? "" : "disabled"}>${esc(h.q ? t("hist_export_found", { n: h.total }) : t("hist_export"))}</button>
       <button class="ghost" data-act="hist-clear" ${S.history.count ? "" : "disabled"}>${esc(t("hist_clear"))}</button></div>`;
   }
   function historyPage() {
     return `
-      <section><div><h2>${esc(t("hist_title"))}</h2><div class="sub">${esc(t("hist_hint"))}</div></div>
+      <section id="timeline-section"><div><h2>${esc(t("tl_title"))}</h2><div class="sub">${esc(t("tl_hint"))}</div></div><div id="timeline-list">${timelineHTML()}</div></section>
+      <section data-adv><div><h2>${esc(t("hist_title"))}</h2><div class="sub">${esc(t("hist_hint"))}</div></div>
         ${switchRow("history_keep", t("hist_keep"), t("hist_keep_desc"))}
         ${S.cfg.history_keep ? choiceRow("history_days", t("hist_days"), [["7", t("hist_d7")], ["30", t("hist_d30")], ["90", t("hist_d90")], ["0", t("hist_d0")]]) : ""}
       </section>
       ${privacyHTML()}
-      <section id="timeline-section" data-adv><div><h2>${esc(t("tl_title"))}</h2><div class="sub">${esc(t("tl_hint"))}</div></div><div id="timeline-list">${timelineHTML()}</div></section>
+      <section data-kw="kw_record" data-adv><div><h2>${esc(t("ex_folder_title"))}</h2><div class="sub">${esc(t("ex_folder_hint"))}</div></div>${recordHTML()}</section>
+      ${sessionHTML()}
       ${storyHTML()}
       <section id="recap-section" data-adv><div><h2>${esc(t("recap_title"))}</h2><div class="sub">${esc(t("recap_hint"))}</div></div>
         ${switchRow("recap_auto", t("recap_auto"), t("recap_auto_desc"))}
@@ -1989,8 +2031,10 @@
       </section>
       <section id="review-section"><div><h2>${esc(t("learn_review"))}</h2></div>${reviewHTML(wb)}</section>
       <section id="stats-section" data-adv><div><h2>${esc(t("lst_title"))}</h2></div>${statsHTML()}</section>
-      <section id="quiz-section" data-adv><div><h2>${esc(t("qz_title"))}</h2><div class="sub">${esc(t("qz_hint"))}</div></div>${quizHTML()}</section>
-      <section id="practice-section" data-adv><div><h2>${esc(t("pr_title"))}</h2><div class="sub">${esc(t("pr_hint"))}</div></div>${practiceHTML()}</section>
+      <section id="practice-section" data-adv><div><h2>${esc(t("lp_title"))}</h2><div class="sub">${esc(t(S.ui.practiceTab === "replay" ? "pr_hint" : "qz_hint"))}</div></div>
+        <div class="pills" role="tablist">${[["quiz", "qz_title"], ["replay", "pr_title"]].map(([id, key]) =>
+          `<button class="pill" role="tab" data-act="practice-tab" data-value="${id}" aria-selected="${(S.ui.practiceTab || "quiz") === id}" aria-pressed="${(S.ui.practiceTab || "quiz") === id}">${esc(t(key))}</button>`).join("")}</div>
+        <div id="practice-body">${S.ui.practiceTab === "replay" ? practiceHTML() : quizHTML()}</div></section>
       <section id="sent-section" data-adv><div><h2>${esc(t("se_title"))}</h2><div class="sub">${esc(t("se_hint"))}</div></div>${sentencesHTML()}</section>
       <section><div><h2>${esc(t("learn_book"))}</h2><div class="sub">${esc(t("learn_book_hint"))}</div></div>
         <input type="text" id="word-q" class="hist-q" maxlength="40" placeholder="${esc(t("learn_search"))}" aria-label="${esc(t("learn_search"))}" value="${esc((S.ui.words && S.ui.words.q) || "")}">
@@ -2068,8 +2112,8 @@
     if (S.view !== "settings" || S.ui.tab !== "learn") return;
     const put = (id, title, html, hint) => { const el = $(id); if (el) el.innerHTML = `<div><h2>${esc(t(title))}</h2>${hint ? `<div class="sub">${esc(t(hint))}</div>` : ""}</div>${html}`; };
     put("stats-section", "lst_title", statsHTML());
-    put("quiz-section", "qz_title", quizHTML(), "qz_hint");
-    put("practice-section", "pr_title", practiceHTML(), "pr_hint");
+    const body = $("practice-body");      // 「練習」（2.23.0）：出題、對話回放與跟讀合成一區，兩個分頁
+    if (body) body.innerHTML = S.ui.practiceTab === "replay" ? practiceHTML() : quizHTML();
     put("sent-section", "se_title", sentencesHTML(), "se_hint");
   }
   function reviewHTML(wb) {
@@ -2160,8 +2204,8 @@
   let histTimer = null;
 
   // 全域快速鍵：按一下那顆鍵帽就開始等新的組合；等的時候先請背景把登記的放掉，免得按到現在那一組直接觸發
-  const HOTKEYS = ["overlay", "mic", "copy", "quick", "reply", "pick", "snap", "phrase", "inplace", "private", "clipimg", "keys", "mark"];
-  const HOTKEYS_MAIN = 4;      // 2.22.0：前四組（字幕、麥克風、複製、快速輸入框）放在「快速鍵」；其他的放進「更多設定」裡的「其他快速鍵」
+  const HOTKEYS = ["overlay", "mic", "copy", "quick", "snap", "reply", "pick", "phrase", "inplace", "private", "keys", "mark"];
+  const HOTKEYS_MAIN = 5;      // 2.23.0：有預設的五組（字幕、麥克風、複製、快速輸入框、框起來翻）放在「快速鍵」；其他的預設空著，放進「更多設定」裡的「其他快速鍵」
   const comboHTML = (combo) => combo.split("+").map((k) => `<kbd>${esc(k)}</kbd>`).join("");
   function hotkeyRow(name) {
     const hk = S.hotkeys || { available: false, states: {} };
@@ -2187,24 +2231,10 @@
   function moreHotkeysHTML() {
     return `<section data-kw="kw_hotkeys" data-adv><div><h2>${esc(t("hk_more_title"))}</h2></div>
       ${HOTKEYS.slice(HOTKEYS_MAIN).map(hotkeyRow).join("")}
-      ${switchRow("pick_copy", t("pick_copy"), t("pick_copy_desc"))}</section>`;
+      ${switchRow("pick_copy", t("pick_copy"), t("pick_copy_desc"))}
+      <div class="btn-row"><button class="ghost" data-act="keys-card">${esc(t("keys_show"))}</button></div></section>`;
   }
 
-  // 手把快捷鍵（2.17.0）：按住 Back（或 LB＋RB）再按一顆鍵
-  const PAD_COMBOS = ["Back+A", "Back+B", "Back+X", "Back+Y", "Back+Start", "Back+LB", "Back+RB", "Back+Up", "Back+Down", "Back+Left", "Back+Right", "LB+RB+A", "LB+RB+B", "LB+RB+X", "LB+RB+Y"];
-  function gamepadHTML() {
-    const on = !!S.cfg.gamepad_on, keys = S.cfg.gamepad_keys || {}, pad = S.gamepad || {};
-    const rows = on ? HOTKEYS.map((name) => `<div class="setting-row choice"><label for="pad-${name}">${esc(t("hk_" + name))}</label>
-        <select id="pad-${name}" data-pad="${name}"><option value="">${esc(t("hk_none"))}</option>${PAD_COMBOS.map((c) =>
-          `<option value="${c}" ${keys[name] === c ? "selected" : ""} ${keys[name] !== c && Object.values(keys).indexOf(c) >= 0 ? "disabled" : ""}>${esc(c)}</option>`).join("")}</select></div>`).join("") : "";
-    return `<section id="gamepad-section" data-kw="kw_hotkeys" data-adv><div><h2>${esc(t("pad_title"))}</h2><div class="sub">${esc(t("pad_hint"))}</div></div>
-        ${switchRow("gamepad_on", t("pad_on"), t("pad_on_desc"))}
-        ${on && pad.available === false ? `<div class="note warn">${ICON.info}<span>${esc(t("pad_none"))}</span></div>` : ""}
-        ${rows}
-        <div class="btn-row"><button class="ghost" data-act="keys-card">${esc(t("keys_show"))}</button></div></section>`;
-  }
-  // 快捷鍵一覽（主視窗那一份）：按了快速鍵或按鈕，畫面下方跳一張小卡，10 秒後收起來
-  let keysTimer = null;
   function renderKeysCard() {
     let box = $("keys-card");
     if (!box) { box = document.createElement("div"); box.id = "keys-card"; box.className = "keys-card"; box.setAttribute("role", "status"); document.body.appendChild(box); }
@@ -2273,16 +2303,11 @@
         <span class="mark-text">${esc(k.translated || k.original || t("mk_empty_line"))}</span>
         <button class="icon-btn" data-act="mark-remove" data-id="${k.id}" aria-label="${esc(t("mk_remove"))}">${ICON.x}</button></li>`).join("")}</ul>`
       : `<div class="dnote">${esc(key ? t("mk_none_key", { key }) : t("mk_none"))}</div>`;
-    return `<section id="session-section" data-adv><div><h2>${esc(t("ss_title"))}</h2><div class="sub">${esc(t("ss_hint"))}</div></div>
-      <div class="setting-row"><div><div>${esc(t("mk_title"))}</div><div class="desc">${esc(t("mk_desc"))}</div></div>
+    return `<section id="session-section" data-adv><div><h2>${esc(t("mk_title"))}</h2><div class="sub">${esc(t("mk_hint"))}</div></div>
+      <div class="setting-row"><div><div class="desc">${esc(t("mk_desc"))}</div></div>
         <button class="ghost" data-act="mark-add">${esc(t("mk_add"))}</button></div>
       ${list}
-      ${marks.length ? `<div class="btn-row"><button class="ghost" data-act="mark-clear">${esc(t("mk_clear"))}</button></div>` : ""}
-      <div class="btn-row">
-        <button class="ghost" data-act="session-save" data-kind="md">${esc(t("ss_md"))}</button>
-        <button class="ghost" data-act="session-save" data-kind="docx">${esc(t("ss_docx"))}</button>
-        <button class="ghost" data-act="session-save" data-kind="srt">${esc(t("ss_srt"))}</button></div>
-      <div class="dnote">${esc(t("ss_note"))}</div></section>`;
+      ${marks.length ? `<div class="btn-row"><button class="ghost" data-act="mark-clear">${esc(t("mk_clear"))}</button></div>` : ""}</section>`;
   }
   function markClock(sec) {
     const n = Math.max(0, Math.floor(Number(sec) || 0)), h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), s2 = n % 60;
@@ -2312,14 +2337,6 @@
     row.innerHTML = tip ? noticeHTML({ level: "info", text: t(tip.why === "fast" ? "sl_fast" : "sl_unclear"), detail: tip.phrase,
       buttons: `<button class="primary" data-act="slow-copy">${esc(t("copy"))}</button>
         <button class="ghost" data-act="slow-dismiss">${esc(t("dismiss"))}</button>` }, ICON.info) : "";
-  }
-  // 說了「暫停翻譯」（2.18.0）：一直顯示，按一下就繼續
-  function renderPausedRow() {
-    const row = $("vpause-row");
-    if (!row) return;
-    row.hidden = !S.voicePaused;
-    row.innerHTML = S.voicePaused ? noticeHTML({ level: "warn", text: t("vp_text"), detail: t("vp_desc"),
-      buttons: `<button class="primary" data-act="voice-resume">${esc(t("vp_resume"))}</button>` }, ICON.info) : "";
   }
 
   // 安全模式啟動（2.21.0）：這次用預設設定開的，問要不要換回原本的設定
@@ -2360,10 +2377,7 @@
       <section><div><h2>${esc(t("trans_title"))}</h2><div class="sub">${esc(t("trans_hint"))}</div></div>${pairSelectHTML()}${S.cfg.their_auto ? autoLangsHTML() : ""}</section>
       <section><div><h2>${esc(t("theme_title"))}</h2><div class="sub">${esc(t("theme_hint"))}</div></div>${themeHTML()}</section>
       <section id="recommend-section" data-adv>${recommendHTML()}</section>
-      <section id="profile-section" data-adv><div><h2>${esc(t("pf_title"))}</h2><div class="sub">${esc(t("pf_hint"))}</div></div><div id="profile-list">${profilesHTML()}</div></section>
       ${saverHTML()}
-      <section data-kw="kw_record" data-adv><div><h2>${esc(t("rec_title"))}</h2><div class="sub">${esc(t("rec_hint"))}</div></div>${recordHTML()}</section>
-      ${sessionHTML()}
       <section data-kw="kw_window"><h2>${esc(t("window_title"))}</h2>
         ${S.canWindow ? switchRow("on_top", t("on_top")) : ""}
         ${S.canWindow ? switchRow("close_to_tray", t("close_to_tray"), t("close_to_tray_desc")) : ""}
@@ -2372,7 +2386,6 @@
       </section>
       <section data-kw="kw_hotkeys"><div><h2>${esc(t("hk_title"))}</h2><div class="sub">${esc(t("hk_hint"))}</div></div>${hotkeysHTML()}</section>
       ${moreHotkeysHTML()}
-      ${gamepadHTML()}
       <section id="phrase-section" data-adv><div><h2>${esc(t("ph_title"))}</h2><div class="sub">${esc(t("ph_hint"))}</div></div>${phrasebookHTML()}</section>
       <section data-adv><div><h2>${esc(t("al_title"))}</h2><div class="sub">${esc(t("al_hint"))}</div></div>${alertHTML()}</section>
       <section data-kw="kw_backup" data-adv><div><h2>${esc(t("set_title"))}</h2><div class="sub">${esc(t("set_hint"))}</div></div>${settingsFileHTML()}</section>
@@ -2645,7 +2658,7 @@
 
   function renderWizardStrip() {
     const el = $("wizard-dl");
-    if (S.view !== "wizard" || S.ui.wz === 0) { el.hidden = true; return; }
+    if (S.view !== "wizard") { el.hidden = true; return; }
     if (S.phase === "downloading") {
       el.hidden = false;
       el.innerHTML = `<div class="line"><b>${esc(t("dl_title"))}</b><span>${esc(downloadLine())}</span></div>
@@ -2662,89 +2675,73 @@
     }
   }
 
-  function stepsHTML() {
-    const items = [["wz_s1", ""], ["wz_s2", ""], ["wz_s3", "wz_s3_sub"]];
-    return `<ol class="steps">${items.map(([key, sub], i) => {
-      const n = i + 1;
-      const cls = n < S.ui.wz ? "done" : (n === S.ui.wz ? "now" : "");
-      const subText = n < S.ui.wz ? t("wz_done") : (n === S.ui.wz ? t("wz_now") : (sub ? t(sub) : ""));
-      return `<li class="${cls}"><span class="num">${n < S.ui.wz ? ICON.check : n}</span><span class="lbl"><b>${esc(t(key))}</b><span>${esc(subText)}</span></span></li>`;
-    }).join("")}</ol>`;
+  // 第一次開啟（2.23.0）：一頁只問一件事，總共三頁。1 跟誰聊（對方的語言）、2 要翻什麼（按「開始翻譯」要開哪幾個）、
+  // 3 試一下（只出現第 2 頁選了的：聲音裝置、麥克風、框聊天區）。介面語言照 Windows，其他全用預設；翻譯模型在背景下載。
+  const WZ_TOP = ["ko", "en", "ja", "zh-TW"];
+  function wzPage1() {
+    const mine = S.cfg.my_lang;
+    const all = PAIR_LANGS.filter((c) => c !== mine);
+    const top = WZ_TOP.filter((c) => c !== mine && !(isChinese(c) && isChinese(mine))).slice(0, 3);
+    const shown = S.ui.wzMore ? all : top.concat(!S.cfg.their_auto && all.indexOf(S.cfg.their_lang) >= 0 && top.indexOf(S.cfg.their_lang) < 0 ? [S.cfg.their_lang] : []);
+    const opt = (c) => `<button class="wz-opt" data-act="wz-their" data-code="${c}" aria-pressed="${!S.cfg.their_auto && S.cfg.their_lang === c}"><span>${esc(langName(c))}</span></button>`;
+    return `<div class="wz-step">${esc(t("wz_of", { n: 1 }))}</div>
+      <h1 class="wz-q">${esc(t("wz_q_lang"))}</h1><div class="lead">${esc(t("wz_q_lang_sub"))}</div>
+      <div class="wz-opts">${shown.map(opt).join("")}
+        <button class="wz-opt" data-act="wz-their" data-code="auto" aria-pressed="${!!S.cfg.their_auto}"><span>${esc(t("auto_detect"))}</span></button></div>
+      ${S.ui.wzMore ? "" : `<button class="link" data-act="wz-more">${esc(t("wz_more_langs", { n: PAIR_LANGS.length }))}</button>`}
+      <div class="wz-mine"><label for="sel-my" class="dim small">${esc(t("wz_my_lang"))}</label>
+        <select id="sel-my" data-change="my_lang">${PAIR_LANGS.map((c) => `<option value="${c}" ${c === mine ? "selected" : ""}>${esc(langName(c))}</option>`).join("")}</select></div>`;
   }
-
-  function wizardBody() {
-    const names = shortNames();
-    if (S.ui.wz === 1) return `<div class="wz-body">${devicesHTML()}</div>`;
-    if (S.ui.wz === 2) {
-      const r = regions()[0];
-      return `<div class="wz-body"><div class="wz-split">
-        <div class="wz-art" aria-hidden="true"><div class="t"></div>
-          <div class="box"><span class="tag">${esc(t("wz_region_here"))}</span>
-            <div class="ln"><i></i><b style="width:150px"></b></div><div class="ln"><i></i><b style="width:200px"></b></div><div class="ln"><i></i><b style="width:120px"></b></div></div>
-          <div class="inp">${esc(t("wz_region_not"))}</div></div>
-        <div class="wz-side">
-          <h2>${esc(t("wz_region_title"))}</h2>
-          <div class="lead">${esc(t("wz_region_body"))}</div>
-          ${r ? `<div class="note">${ICON.info}<span>${esc(t("wz_region_ok", { w: r.width, h: r.height }))}</span></div>` : ""}
-          <button class="primary big" data-act="wz-region">${ICON.frame}${esc(r ? t("wz_region_again") : t("wz_region_go"))}</button>
-          ${r ? "" : `<button class="link" data-act="wz-next">${esc(t("wz_region_skip"))}</button>`}
-        </div></div></div>`;
-    }
-    const ready = S.phase === "ready";
-    const tried = S.messages.find((m) => m.id === S.ui.tryId);
-    return `<div class="wz-body">
-      <h2>${esc(t("wz_try_title"))}</h2>
-      <div class="lead">${esc(ready ? t("wz_try_body", names) : t("wz_try_wait"))}</div>
-      <form class="wz-try" id="wz-try"><input id="wz-say" maxlength="200" value="${esc(t("say_placeholder").replace(/^[^：:]*[：:]\s*/, ""))}" ${ready ? "" : "disabled"}>
-        <button class="primary" type="submit" ${ready ? "" : "disabled"}>${esc(t("translate"))}</button></form>
-      <div class="wz-result">${tried ? `<div class="msg me" style="max-width:100%;align-items:flex-start"><div class="bubble">${bubbleHTML(tried).replace(/<div class="actions">.*?<\/div>/, "")}</div></div>` : ""}</div>
-    </div>`;
+  function wzPage2() {
+    const want = S.cfg.start_sources || {};
+    return `<div class="wz-step">${esc(t("wz_of", { n: 2 }))}</div>
+      <h1 class="wz-q">${esc(t("wz_q_what"))}</h1><div class="lead">${esc(t("wz_q_what_sub"))}</div>
+      <div class="wz-opts">${RUN_KEYS.map((k) => `<button class="wz-opt" data-act="wz-src" data-key="${k}" aria-pressed="${!!want[k]}">
+        ${ICON[k] || ""}<span><b>${esc(t("wz_src_" + k))}</b><small>${esc(t("wz_src_" + k + "_d"))}</small></span><i class="wz-check" aria-hidden="true">${ICON.check}</i></button>`).join("")}</div>`;
+  }
+  function wzPage3() {
+    const want = S.cfg.start_sources || {};
+    const groups = [];
+    if (want.listen) groups.push("speakers");
+    if (want.mic) groups.push("microphones");
+    const r = regions()[0];
+    return `<div class="wz-step">${esc(t("wz_of", { n: 3 }))}</div>
+      <h1 class="wz-q">${esc(t("wz_q_ready"))}</h1><div class="lead">${esc(t("wz_ready_sub"))}</div>
+      ${groups.length ? devicesHTML(groups) : ""}
+      ${want.screen ? `<section><div><h2>${esc(t("wz_src_screen"))}</h2><div class="sub">${esc(t("wz_screen_tip"))}</div></div>
+        ${r ? `<div class="note">${ICON.check}<span>${esc(t("wz_region_ok", { w: r.width, h: r.height }))}</span></div>` : ""}
+        <div class="btn-row"><button class="${r ? "ghost" : "primary"}" data-act="wz-region">${ICON.frame}${esc(r ? t("wz_region_again") : t("wz_region_go"))}</button></div></section>` : ""}`;
   }
 
   function renderWizard() {
     const el = $("wizard");
-    if (S.ui.wz === 0) {
-      const need = S.phase === "need_download";
-      const tier = S.gpu.tier || "cpu";
-      const modeLine = S.mode.quality === "high" ? t("wz_mode_high", { name: S.gpu.name })
-        : (tier !== "cpu" && S.gpu.name ? t("wz_mode_fast", { name: S.gpu.name }) : t("wz_mode_cpu"));
-      const settled = S.phase !== "starting" && S.phase !== "updating";
-      el.innerHTML = `
-        <div><h1>${esc(t("wz_welcome"))}</h1><div class="lead" style="margin-top:8px">${esc(t("wz_welcome_body"))}</div></div>
-        <section class="wz-facts"><h2>${esc(t("ui_title"))}</h2>${uiLangsHTML()}</section>
-        <section class="wz-facts"><h2>${esc(t("trans_title"))}</h2>${pairSelectHTML()}</section>
-        <section class="wz-facts">
-          ${settled ? `<div class="note">${ICON.info}<span>${esc(modeLine)}<br>${esc(need ? t("wz_need", { gb: gb(S.detail.total_mb) }) : (S.phase === "error" ? t("err_title") : t("wz_ready")))}</span></div>`
-            : `<div class="note">${ICON.info}<span>${esc(t("st_starting"))}</span></div>`}
-        </section>
-        <div class="wz-foot"><span></span><button class="primary big" data-act="wz-begin" ${settled ? "" : "disabled"}>${esc(need ? t("wz_start_download") : t("wz_start"))}</button></div>`;
-    } else {
-      el.innerHTML = `
-        <div><h1>${esc(t("wz_title"))}</h1><div class="lead" style="margin-top:6px;font-size:13px">${esc(t("wz_sub"))}</div></div>
-        ${stepsHTML()}
-        ${wizardBody()}
-        <div class="wz-foot">
-          <button class="ghost" data-act="wz-prev">${esc(t("wz_prev"))}</button>
-          <div class="dim small">${esc(t("wz_step", { n: S.ui.wz }))}</div>
-          ${S.ui.wz < 3 ? `<button class="primary" data-act="wz-next">${esc(t("wz_next"))}</button>`
-            : `<button class="primary" data-act="wz-finish">${esc(t("wz_finish"))}</button>`}
-        </div>`;
-    }
+    const n = S.ui.wz = Math.max(1, Math.min(3, S.ui.wz || 1));
+    const body = n === 1 ? wzPage1() : (n === 2 ? wzPage2() : wzPage3());
+    const none = n === 2 && !RUN_KEYS.some((k) => (S.cfg.start_sources || {})[k]);
+    el.innerHTML = `<div class="wz-body wz-page">${body}</div>
+      <div class="wz-foot">
+        <div class="wz-dots" aria-hidden="true">${[1, 2, 3].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</div>
+        <div class="wz-btns">${n > 1 ? `<button class="ghost" data-act="wz-prev">${esc(t("wz_prev"))}</button>` : ""}
+          ${n < 3 ? `<button class="primary big" data-act="wz-next" ${none ? "disabled" : ""}>${esc(t("wz_next"))}</button>`
+            : `<button class="primary big" data-act="wz-finish">${esc(t("wz_finish"))}</button>`}</div>
+      </div>`;
     renderWizardStrip();
     paintLevels();
   }
 
   function wizardGo(step) {
     const was = S.ui.wz;
-    S.ui.wz = Math.max(0, Math.min(3, step));
+    S.ui.wz = Math.max(1, Math.min(3, step));
+    if (was === 1 && S.ui.wz > 1 && S.phase === "need_download") post("/api/download");      // 翻譯模型在背景下載，不用等
     const held = $("wizard").contains(document.activeElement) && (document.activeElement.dataset.act || "wz-next");
     renderWizard();
     $("wizard").scrollTop = 0;
     const same = held && $("wizard").querySelector(`.wz-foot [data-act="${held}"]`);      // 用鍵盤一路按「下一步」或「上一步」：焦點留在同一顆上，沒有了就停在主要的按鈕
     const main = same && !same.disabled ? same : $("wizard").querySelector(".wz-foot .primary");
     if (held && main && !main.disabled) main.focus({ preventScroll: true });
-    if (S.ui.wz === 1) openDevices();
-    else if (was === 1) post("/api/meters", { on: false });
+    const want = S.cfg.start_sources || {};
+    if (S.ui.wz === 3 && (want.listen || want.mic)) openDevices();
+    else if (was === 3) post("/api/meters", { on: false });
   }
 
   // ---------------------------------------------------------------- 蓋板
@@ -2858,6 +2855,31 @@
     "set-lang": (el) => saveCfg(el.dataset.side === "their_lang"
       ? { their_lang: el.dataset.code, their_auto: false } : { [el.dataset.side]: el.dataset.code }),
     "set-auto": () => saveCfg({ their_auto: true }),
+    // 2.23.0：主畫面的大按鈕、模式選單、提示
+    run: async () => {
+      const r = await post("/api/run", { on: !running() });
+      if (r && r.ok && r.need_region) toast(t("scen_need_region", { name: modeLabel() }), 6000);
+      else if (r && !r.ok && r.error === "nothing") { S.ui.runPick = true; renderRun(); }
+    },
+    "run-pick-open": () => { S.ui.runPick = !S.ui.runPick; renderRun(); },
+    "run-pick": (el) => saveCfg({ start_sources: Object.assign({}, S.cfg.start_sources || {}, { [el.dataset.key]: !(S.cfg.start_sources || {})[el.dataset.key] }) }, "start_sources"),
+    "run-cards": () => { S.ui.runCards = !S.ui.runCards; renderRun(); },
+    "mode-menu": () => { S.ui.modeOpen = !S.ui.modeOpen; renderMode(); if (S.ui.modeOpen) { const first = document.querySelector('#mode-menu [aria-pressed="true"]') || document.querySelector("#mode-menu .mode-item"); if (first) first.focus(); } },
+    "mode-apply": async (el) => {
+      const name = el.dataset.name;
+      S.ui.modeOpen = false; renderMode();
+      const r = await post("/api/mode", { action: "apply", name });
+      if (r && r.ok) toast(t(r.need_region ? "scen_need_region" : "scen_done", { name: MODES.indexOf(name) >= 0 ? t("scen_" + name) : name }), 5000);
+    },
+    "mode-save": async () => {
+      const input = $("mode-name"), name = input ? input.value.trim() : "";
+      const r = await post("/api/mode", { action: "save", name });
+      if (r && r.ok) { S.profiles = r.names; S.ui.modeOpen = false; renderMode(); toast(t("pf_saved", { name }), 4000); }
+      else toast(t(r && r.error === "full" ? "pf_full" : "pf_name_needed"), 5000, "warn");
+    },
+    "mode-remove": async (el) => { const r = await post("/api/mode", { action: "remove", name: el.dataset.name }); if (r && r.ok) { S.profiles = r.names; renderMode(); } },
+    "open-settings": () => { S.ui.modeOpen = false; setView("settings"); },
+    "hint-ok": (el) => { S.cfg.hints_seen = (S.cfg.hints_seen || []).concat([el.dataset.name]); S.ui.hint = null; renderHint(); post("/api/hint", { name: el.dataset.name }); },
     "auto-lang": (el) => {      // 候選語言：沒選過 = 全部；全部選回來就存成「沒選過」；至少留一種別的語言，不然就沒有東西可以偵測了
       const mine = familyOf(S.cfg.my_lang), theirs = familyOf(S.cfg.their_lang), f = el.dataset.family;
       const now = (S.cfg.auto_langs || []).length ? S.cfg.auto_langs : AUTO_FAMILIES;
@@ -2969,24 +2991,9 @@
       const r = await post("/api/words", { action: "add", w: pick.w, lang: pick.lang, id: pick.id });
       toast(r && r.ok ? t("learn_added", { w: pick.w }) : t(r && r.error === "not_ready" ? "n_not_ready" : "learn_add_failed"), 4200, r && r.ok ? "info" : "warn");
     },
-    "mini-toggle": () => saveCfg({ mini: !S.cfg.mini }),
     "rc-apply": async () => {
       const r = await post("/api/recommend");
       if (r && r.ok) { S.ui.recommend = r; S.settingsBackup = r.backup || S.settingsBackup; paintRecommend(); toast(t("rc_applied"), 6000); }
-    },
-    "pf-save": async () => {
-      const input = $("pf-name"), name = input ? input.value.trim() : "";
-      const r = await post("/api/profiles", { action: "save", name });
-      if (r && r.ok) { S.profiles = r.names; paintProfiles(); toast(t("pf_saved", { name }), 4000); }
-      else toast(t(r && r.error === "full" ? "pf_full" : "pf_name_needed"), 5000, "warn");
-    },
-    "pf-apply": async (el) => {
-      const r = await post("/api/profiles", { action: "apply", name: el.dataset.name });
-      if (r && r.ok) { S.settingsBackup = r.backup || S.settingsBackup; toast(t("pf_applied", { name: el.dataset.name }), 6000); renderAll(); }
-    },
-    "pf-remove": async (el) => {
-      const r = await post("/api/profiles", { action: "remove", name: el.dataset.name });
-      if (r && r.ok) { S.profiles = r.names; paintProfiles(); }
     },
     "tl-open": (el) => { const tl = S.ui.timeline; if (tl) { tl.open = tl.open === el.dataset.id ? null : el.dataset.id; paintTimeline(); } },
     "word-say": async (el) => { const r = await post("/api/words", { action: "say", w: el.dataset.w, lang: el.dataset.lang }); if (!r || !r.ok) toast(t("wd_say_failed"), 5000, "warn"); },
@@ -3007,6 +3014,13 @@
     "anki-export": async () => {
       const r = await post("/api/study", { action: "anki" });
       toast(r && r.ok ? t("ak_saved", { name: r.name, count: r.count }) : t(r && r.error === "empty" ? "ak_empty" : "ak_failed"), 8000, r && r.ok ? "info" : "warn");
+    },
+    "practice-tab": (el) => {
+      S.ui.practiceTab = el.dataset.value === "replay" ? "replay" : "quiz";
+      const sec = $("practice-section");
+      if (sec) { sec.querySelectorAll('[data-act="practice-tab"]').forEach((b) => { const on = b.dataset.value === S.ui.practiceTab; b.setAttribute("aria-selected", on); b.setAttribute("aria-pressed", on); });
+        sec.querySelector(".sub").textContent = t(S.ui.practiceTab === "replay" ? "pr_hint" : "qz_hint"); }
+      paintStudy();
     },
     "quiz-start": async () => {
       const r = await post("/api/study", { action: "quiz", n: 10 });
@@ -3127,7 +3141,6 @@
     "overlay-look-reset": async () => { const r = await post("/api/overlay", { reset_look: true }); if (r.ok && r.saved) flashSaved("overlay_look"); },
     "find-mic": () => { S.ui.find = { state: "listening" }; renderMicViews(); post("/api/find_mic"); },
     "find-dismiss": () => { S.ui.find = null; renderMicViews(); },
-    record: () => { if (!S.record.saving) post("/api/record", { on: !S.record.on }); },
     "rec-open": async (el) => {
       const r = await post("/api/record", { open: el.dataset.what });
       if (!r.ok) toast(t("rec_open_failed", { path: el.dataset.what === "file" ? S.record.file : S.record.folder }), 9000, "warn");
@@ -3158,7 +3171,7 @@
     theme: (el) => saveCfg({ theme: el.dataset.code }),
     accent: (el) => saveCfg({ accent: el.dataset.code }),
     swap: () => saveCfg({ my_lang: S.cfg.their_lang, their_lang: S.cfg.my_lang, their_auto: false }),
-    "rerun-setup": () => { S.ui.wz = 0; setView("wizard"); },
+    "rerun-setup": () => { S.ui.wz = 1; setView("wizard"); },
     "set-export": async () => {
       const r = await post("/api/settings", { export: true });
       toast(r && r.ok ? t("set_exported", r) : t("set_export_failed", { error: why(r && r.error) }), 9000, r && r.ok ? "info" : "warn", r && r.ok ? "" : r && r.error);
@@ -3248,11 +3261,6 @@
     },
     "health-again": async () => { loadUsage(); await loadHealth(); const b = document.querySelector('[data-act="health-again"]'); if (b) b.focus(); },
     "hist-more": () => loadHistory(true),
-    "hist-export": async () => {
-      const r = await post("/api/history", { export: true, q: (S.ui.hist && S.ui.hist.q) || "" });
-      if (r && r.ok) toast(t("hist_exported", { n: r.count, name: r.name }), 7000);
-      else toast(t("hist_export_failed", { error: why(r && r.error) }), 8000, "error", r && r.error);
-    },
     "hist-clear": () => { S.ui.histConfirm = true; paintHistory(); const b = document.querySelector('[data-act="hist-clear-no"]'); if (b) b.focus(); },
     "hist-clear-no": () => { S.ui.histConfirm = false; paintHistory(); const b = document.querySelector('[data-act="hist-clear"]'); if (b) b.focus(); },
     "hist-clear-yes": async () => {
@@ -3291,14 +3299,16 @@
     "phrase-starters": () => phraseDo({ action: "starters" }),
     "phrase-remove": (el) => phraseDo({ action: "remove", id: el.dataset.id }),
     "quick-try": async () => { const r = await post("/api/quick_input"); if (r && !r.ok && S.phase === "ready") toast(t("n_save_failed", { error: why("") }), 5000, "warn"); },
-    "wz-begin": () => { if (S.phase === "need_download") post("/api/download"); wizardGo(1); },
     "wz-next": () => wizardGo(S.ui.wz + 1),
+    "wz-their": (el) => saveCfg(el.dataset.code === "auto" ? { their_auto: true } : { their_lang: el.dataset.code, their_auto: false }, "their_lang"),
+    "wz-more": () => { S.ui.wzMore = true; renderWizard(); },
+    "wz-src": (el) => saveCfg({ start_sources: Object.assign({}, S.cfg.start_sources || {}, { [el.dataset.key]: !(S.cfg.start_sources || {})[el.dataset.key] }) }, "start_sources"),
     "wz-prev": () => wizardGo(S.ui.wz - 1),
     "wz-region": () => post("/api/region", { enable: false }),
     "wz-finish": async () => {
       await post("/api/config", { setup_done: true });
+      post("/api/meters", { on: false });
       setView("main");
-      if (regions().length) post("/api/source", { key: "screen", on: true });
     },
     "name-keep": async (el) => { await post("/api/names", { name: el.dataset.value, keep: true }); S.ui.nameAsk = null; renderNameRow(); toast(t("name_kept", { name: el.dataset.value }), 5000); },
     "name-no": async (el) => { await post("/api/names", { name: el.dataset.value, keep: false }); S.ui.nameAsk = null; renderNameRow(); },
@@ -3318,30 +3328,15 @@
       const r = await post("/api/pin", { id: Number(el.dataset.id), on: !(m && m.pinned) });
       if (r && r.ok && m && !m.pinned) toast(t("pin_done"), 4000);
     },
-    "clip-image": async () => imageResult(await post("/api/clipimage")),
-    "camera": () => {      // 倒數 3 秒，讓人把東西拿到攝影機前面
-      if (S.ui.camCount) return;
-      S.ui.camCount = 3;
-      const paint = () => { const el = $("image-section"); if (el && S.view === "settings" && S.ui.tab === "screen") el.outerHTML = imageHTML(); };
-      paint();
-      const tick = setInterval(async () => {
-        S.ui.camCount -= 1; paint();
-        if (S.ui.camCount > 0) return;
-        clearInterval(tick); S.ui.camCount = 0; paint();
-        imageResult(await post("/api/camera"));
-      }, 1000);
-    },
-    "camera-index": (el) => saveCfg({ camera_index: Number(el.dataset.value) }, "image-section"),
     "mark-add": () => post("/api/marks", { action: "add" }),
     "mark-remove": (el) => post("/api/marks", { action: "remove", id: Number(el.dataset.id) }),
     "mark-clear": () => post("/api/marks", { action: "clear" }),
-    "session-save": async (el) => {
-      const r = await post("/api/session", { kind: el.dataset.kind });
+    "tl-export": async (el) => {      // 歷史頁：匯出這一段（2.23.0）
+      const r = await post("/api/histexport", { id: el.dataset.id, kind: el.dataset.kind });
       if (r && r.ok) {
-        S.ui.sessionSaved = r;
         toast(t("ss_saved", { name: r.name, count: r.count }), 8000);
-        post("/api/session", { open: true });
-      } else toast(t(r && r.error === "empty" ? "ss_empty" : "ss_failed"), 6000, "warn");
+        post("/api/histexport", { open: true });
+      } else toast(t(r && r.error === "empty" ? "ss_empty" : (r && r.error === "history_off" ? "tl_history_off" : "ss_failed")), 6000, "warn");
     },
     "speed-pick": async () => { const r = await post("/api/speedpick"); if (r && r.ok) toast(t("sp_running"), 5000); },
     "voice-name-keep": async () => {
@@ -3358,7 +3353,6 @@
       S.ui.slowTip = null; renderSlowRow();
     },
     "slow-dismiss": () => { S.ui.slowTip = null; renderSlowRow(); },
-    "voice-resume": () => post("/api/voicepause", { on: false }),
     "keys-card": async () => { const r = await post("/api/keys"); if (r && r.lines && !r.lines.length) toast(t("keys_none"), 5000); },
     "find-chat": async () => {
       toast(t("gt_finding"), 4000);
@@ -3396,10 +3390,6 @@
     "unsure-show": (el) => { S.ui.unsureShown = Object.assign(S.ui.unsureShown || {}, { [el.dataset.id]: true }); const m = S.messages.find((x) => String(x.id) === el.dataset.id); if (m) upsertMessage(m); },
     "name-skip-clear": () => saveCfg({ name_skip: [] }, "#keep-section"),
     "private": () => post("/api/private", { on: !S.private }),
-    "scenario": async (el) => {
-      const r = await post("/api/scenario", { name: el.dataset.value });
-      if (r && r.ok) toast(t(r.need_region ? "scen_need_region" : "scen_done", { name: t("scen_" + r.name) }), 6000);
-    },
     "quality-check": async (el) => {
       const r = await post("/api/quality", { action: el.dataset.value });
       if (r && !r.ok && r.error === "not_ready") toast(t("n_not_ready"), 5000, "warn");
@@ -3453,6 +3443,7 @@
   document.addEventListener("scroll", hidePick, true);
 
   document.addEventListener("click", (e) => {
+    if (S.ui.modeOpen && !e.target.closest(".mode-wrap")) { S.ui.modeOpen = false; renderMode(); }      // 模式選單：按旁邊就收起來
     const el = e.target.closest("[data-act]");
     if (!el || el.disabled) return;
     const fn = actions[el.dataset.act];
@@ -3620,12 +3611,6 @@
     }
     if (e.target.id === "story-game") { loadStory(e.target.value, 0); return; }      // 劇情書：換一本
     if (e.target.id === "img-file") { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) sendImageFile(f); return; }
-    if (e.target.dataset && e.target.dataset.pad) {      // 手把快捷鍵：每個動作選一組
-      const keys = Object.assign({}, S.cfg.gamepad_keys || {});
-      if (e.target.value) keys[e.target.dataset.pad] = e.target.value; else delete keys[e.target.dataset.pad];
-      saveCfg({ gamepad_keys: keys }, "gamepad-section");
-      return;
-    }
     if (e.target.dataset && e.target.dataset.fs) { fsForm()[e.target.dataset.fs] = e.target.value; return; }      // 影片字幕的欄位：記在畫面上，換頁回來還在
     if (e.target.id === "set-file") {      // 匯入設定檔：在這裡讀檔，內容交給程式檢查
       const file = e.target.files && e.target.files[0];
@@ -3744,6 +3729,11 @@
     else if (e.key === "ArrowUp") { e.preventDefault(); (items[at - 1] || $("settings-q")).focus(); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); $("settings-q").focus(); }
   });
+  document.addEventListener("keydown", (e) => {      // 模式選單：Esc 收起來；名字框按 Enter 就存
+    if (!S.ui.modeOpen) return;
+    if (e.key === "Escape") { S.ui.modeOpen = false; renderMode(); $("mode-btn").focus(); e.preventDefault(); }
+    else if (e.key === "Enter" && e.target.id === "mode-name") { actions["mode-save"](); e.preventDefault(); }
+  });
   document.addEventListener("keydown", (e) => {      // 句庫的輸入框：Enter 就加進去
     if (e.key === "Enter" && e.target && e.target.id === "phrase-new") { e.preventDefault(); const text = e.target.value.trim(); if (text) phraseDo({ action: "add", text }); }
   });
@@ -3798,11 +3788,6 @@
       const sel = $("gloss-game");
       const r = await post("/api/glossary/add", { src, dst, game: sel ? sel.value : "" });
       if (r.ok) { form.reset(); form.elements.src.focus(); }
-    } else if (form.id === "wz-try") {
-      const text = $("wz-say").value.trim();
-      if (!text || S.phase !== "ready") return;
-      S.ui.tryId = "next";
-      post("/api/send", { text });
     }
   });
 
@@ -3850,13 +3835,9 @@
     message: (m) => {
       const i = S.messages.findIndex((x) => x.id === m.id);
       if (i >= 0) S.messages[i] = m; else S.messages.push(m);
-      if (S.ui.tryId === "next" && m.via === "typed") S.ui.tryId = m.id;
       upsertMessage(m);
       if (S.messages.length === 1) renderSources();
-      if (S.view === "wizard" && S.ui.wz === 3 && m.id === S.ui.tryId) {
-        const slot = document.querySelector(".wz-result");
-        if (slot) slot.innerHTML = `<div class="msg me" style="max-width:100%;align-items:flex-start"><div class="bubble">${bubbleHTML(m).replace(/<div class="actions">.*?<\/div>/, "")}</div></div>`;
-      }
+      else renderHint();
     },
     partial: (d) => {      // 譯文邊翻邊來：只換那一行字，不重畫整則
       const m = S.messages.find((x) => x.id === d.id);
@@ -3881,7 +3862,7 @@
     config: (cfg) => {
       const before = S.cfg;
       S.cfg = cfg;
-      if (["theme", "accent", "colorblind", "reduce_motion", "ui_scale", "mini"].some((k) => before[k] !== cfg[k])) applyTheme();
+      if (["theme", "accent", "colorblind", "reduce_motion", "ui_scale"].some((k) => before[k] !== cfg[k])) applyTheme();
       if (S.ui.help && (before.ui_lang !== cfg.ui_lang || before.ptt_key !== cfg.ptt_key || JSON.stringify(before.hotkeys) !== JSON.stringify(cfg.hotkeys))) {
         S.ui.help = null;      // 說明裡寫著快速鍵，而且是照介面語言給的：改了就要重拿
         if (S.view === "settings" && S.ui.tab === "help") loadHelp();
@@ -3893,18 +3874,16 @@
           && Object.keys(cfg).some((k) => (k.startsWith("overlay") || k.endsWith("_lang")) && JSON.stringify(before[k]) !== JSON.stringify(cfg[k]))) refreshPreview();
       if (S.view === "settings" && !S.ui.live && !S.ui.mapDrag) renderSettingsPage();
       if (S.view === "settings" && S.ui.tab === "overlay" && ["overlay", "overlay_form", "overlay_monitor", "overlay_font"].some((k) => before[k] !== cfg[k])) loadScreens();
-      if (S.view === "wizard" && (S.ui.wz !== 3)) renderWizard();
+      if (S.view === "wizard") renderWizard();
     },
     glossary: (items) => { S.glossary = items; if (S.view === "settings" && S.ui.tab === "vocab") renderSettingsPage(); },
     speak: (sp) => { S.speak = sp; if (S.view === "settings" && S.ui.tab === "audio") renderSettingsPage(); },
     name_suggest: (d) => { S.ui.nameAsk = d.name; renderNameRow(); },
     abbr_suggest: (d) => { S.ui.abbrAsk = d.word; renderAbbrRow(); },
-    gamepad: (d) => { S.gamepad = Object.assign({}, S.gamepad || {}, d); if (S.view === "settings" && S.ui.tab === "general") { const el = $("gamepad-section"); if (el) el.outerHTML = gamepadHTML(); } },
     keys_card: (d) => { S.ui.keysCard = d.lines || []; renderKeysCard(); },
     marks: (d) => { S.marks = Array.isArray(d) ? d : []; renderSession(); },
     slow_tip: (d) => { S.ui.slowTip = d; renderSlowRow(); },
     voice_name: (d) => { S.ui.voiceNameAsk = d; renderVoiceNameRow(); },
-    voice_paused: (d) => { S.voicePaused = !!d; renderPausedRow(); },
     saver: (d) => {      // 筆電省電模式換了（2.21.0）：現在是省電中還是換回來了
       S.saver = Object.assign({}, S.saver || {}, d);
       if (S.view === "settings" && S.ui.tab === "general") { const el = $("saver-section"); if (el) el.outerHTML = saverHTML(); }
@@ -3925,7 +3904,7 @@
       else live.innerHTML = fsLiveHTML();                                                       // 只是進度：只換進度那一塊
     },
     phrases: (st) => { S.phrases = st; if (S.view === "settings" && S.ui.tab === "general" && !(document.activeElement && document.activeElement.dataset && document.activeElement.dataset.phraseEdit)) { const sec = $("phrase-section"); if (sec) sec.innerHTML = `<div><h2>${esc(t("ph_title"))}</h2><div class="sub">${esc(t("ph_hint"))}</div></div>${phrasebookHTML()}`; } },
-    profiles: (names) => { S.profiles = Array.isArray(names) ? names : []; paintProfiles(); },
+    profiles: (names) => { S.profiles = Array.isArray(names) ? names : []; renderMode(); },
     wordbook: (st) => { S.wordbook = st; if (st && "locked" in st) S.wordLocked = !!st.locked; if (S.view === "settings" && S.ui.tab === "learn") { loadWords(); loadStudy(); } },
     recaps: (st) => { S.recaps = st; if (S.view === "settings" && S.ui.tab === "history") { paintHistory(); if (st.state !== "thinking") loadRecaps(); } },
     stream: (st) => { S.stream = st; if (S.view === "settings" && S.ui.tab === "overlay") renderSettingsPage(); },
@@ -4021,7 +4000,7 @@
     if (!st || st.error) { setTimeout(load, 1000); return false; }
     S.cfg = st.config; S.phase = st.phase; S.detail = st.detail || {}; S.gpu = st.gpu; S.mode = st.mode;
     S.fallback = st.fallback; S.sources = st.sources; S.messages = st.messages; S.glossary = st.glossary; S.game = st.game || {}; S.stream = st.stream || {}; S.speak = st.speak || {}; S.replies = st.replies || {}; S.words = st.words || {}; S.langs = st.langs || {}; S.wordbook = st.wordbook || S.wordbook; S.phrases = st.phrases || S.phrases; S.filesubs = st.filesubs || S.filesubs; S.recaps = st.recaps || S.recaps; S.lessons = st.lessons || []; S.memory = st.memory || S.memory;
-    S.private = !!st.private; S.quality = st.quality || {}; S.corrections = st.corrections || {}; S.album = st.album || []; S.templates = st.templates || []; S.gamepad = st.gamepad || {}; S.marks = st.marks || []; S.voicePaused = !!st.voice_paused; S.voiceCmds = st.voice_cmds || {}; S.scenarios = st.scenarios || {};
+    S.private = !!st.private; S.quality = st.quality || {}; S.corrections = st.corrections || {}; S.album = st.album || []; S.templates = st.templates || []; S.marks = st.marks || []; S.scenarios = st.scenarios || {};
     S.speakers = st.speakers || {}; S.speechGpu = st.speech_gpu || {}; S.delay = st.delay || null; S.pttKeys = st.ptt_keys || []; S.screenStats = st.screen_stats || {};
     S.changes = st.changes || {};
     S.whatsNew = st.whats_new || [];

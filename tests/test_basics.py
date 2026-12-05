@@ -3009,8 +3009,8 @@ def test_global_hotkeys_and_quick_input(tmp_path, monkeypatch):
         assert hotkeys.normalize(bad) == "", bad      # 沒有修飾鍵的不收：不能搶走平常打字和遊戲用的鍵
     assert hotkeys.parse("Ctrl+Alt+S") == (0x2 | 0x1, ord("S")) and hotkeys.parse("Shift+F1") == (0x4, 0x70)
     assert set(DEFAULTS["hotkeys"]) == set(hotkeys.ACTIONS) and "hotkeys" in EDITABLE
-    combos = [hotkeys.normalize(c) for c in DEFAULTS["hotkeys"].values()]
-    assert all(combos) and len(set(combos)) == len(combos)
+    combos = [hotkeys.normalize(c) for c in DEFAULTS["hotkeys"].values() if c]      # 2.23.0 起只有五組有預設，其他空著
+    assert all(combos) and len(set(combos)) == len(combos) == 5
 
     # ---- 沒有 Windows 的地方：設定照存，狀態都是 off，不會出錯
     plain = hotkeys.Hotkeys(lambda name: None, backend=hotkeys._NoBackend())
@@ -3032,7 +3032,7 @@ def test_global_hotkeys_and_quick_input(tmp_path, monkeypatch):
     try:
         service.start_hotkeys()
         state = service.state()["hotkeys"]
-        assert state["available"] and state["states"] == {"overlay": "ok", "mic": "ok", "copy": "taken", "quick": "ok", "reply": "ok", "pick": "ok", "snap": "ok", "phrase": "ok", "inplace": "ok", "private": "ok", "clipimg": "ok", "keys": "ok", "mark": "ok"}
+        assert state["available"] and state["states"] == {"overlay": "ok", "mic": "ok", "copy": "taken", "quick": "ok", "reply": "off", "pick": "off", "snap": "ok", "phrase": "off", "inplace": "off", "private": "off", "keys": "off", "mark": "off"}      # 2.23.0：只有五組有預設
         assert state["defaults"] == DEFAULTS["hotkeys"]
 
         # 開關字幕
@@ -3156,17 +3156,17 @@ def test_hotkey_defaults_are_ctrl_shift_and_own_settings_stay(tmp_path, monkeypa
     from livelingo.service import SETTINGS_SKIP, Service
 
     new, old = DEFAULTS["hotkeys"], OLD_HOTKEYS
-    assert set(new) == set(hotkeys.ACTIONS) and set(old) == set(new) - {"inplace", "private", "clipimg", "keys", "mark"} and DEFAULTS["hotkeys_v"] == HOTKEYS_V == 2      # 「原地覆蓋」（2.13.0）、「隱私暫停」（2.14.0）一開始就是 Ctrl+Shift，沒有舊預設要換
-    new8 = {k: v for k, v in new.items() if k in old}      # 有舊預設的那八個動作
-    assert all(c.startswith("Ctrl+Shift+") for c in new.values()) and all(c.startswith("Ctrl+Alt+") for c in old.values())
+    assert set(new) == set(hotkeys.ACTIONS) and set(old) == set(new) - {"inplace", "private", "keys", "mark"} and DEFAULTS["hotkeys_v"] == HOTKEYS_V == 3      # 「原地覆蓋」（2.13.0）、「隱私暫停」（2.14.0）一開始就是 Ctrl+Shift，沒有舊預設要換
+    new8 = {k: v for k, v in new.items() if k in old}      # 有舊預設的那八個動作（2.23.0 起其中幾個預設空著）
+    assert all(c.startswith("Ctrl+Shift+") for c in new.values() if c) and all(c.startswith("Ctrl+Alt+") for c in old.values())
     assert all(hotkeys.normalize(c) == c for c in (*new.values(), *old.values()))
     assert "Ctrl+Shift+T" not in new.values()      # 瀏覽器的「重開剛關掉的分頁」：全域快速鍵會把它搶走，快速輸入框改用 Q
-    assert {k: v.rsplit("+", 1)[1] for k, v in new8.items() if old[k].rsplit("+", 1)[1] != v.rsplit("+", 1)[1]} == {"quick": "Q"}
+    assert {k: v.rsplit("+", 1)[1] for k, v in new8.items() if v and old[k].rsplit("+", 1)[1] != v.rsplit("+", 1)[1]} == {"quick": "Q"}
     assert "hotkeys_v" in SETTINGS_SKIP
 
     # ---- 全新安裝：直接是新預設，不用寫檔
     fresh = Config(tmp_path / "fresh")
-    assert fresh["hotkeys"] == new and fresh["hotkeys_v"] == 2 and not (tmp_path / "fresh" / "config.json").exists()
+    assert fresh["hotkeys"] == new and fresh["hotkeys_v"] == 3 and not (tmp_path / "fresh" / "config.json").exists()
 
     # ---- 2.12.0 的設定檔（沒有 hotkeys_v）：全都是舊預設 → 全換
     folder = tmp_path / "old"
@@ -3175,7 +3175,7 @@ def test_hotkey_defaults_are_ctrl_shift_and_own_settings_stay(tmp_path, monkeypa
     config = Config(folder)
     assert config["hotkeys"] == new and config["theme"] == "light"
     assert json.loads((folder / "config.json").read_text(encoding="utf-8"))["hotkeys"] == new      # 馬上存下來
-    assert json.loads((folder / "config.json").read_text(encoding="utf-8"))["hotkeys_v"] == 2
+    assert json.loads((folder / "config.json").read_text(encoding="utf-8"))["hotkeys_v"] == 3
     assert Config(folder)["hotkeys"] == new
 
     # ---- 換過一次就不再換：之後自己又設回 Ctrl+Alt+S，下次開程式還是 Ctrl+Alt+S
@@ -3193,7 +3193,7 @@ def test_hotkey_defaults_are_ctrl_shift_and_own_settings_stay(tmp_path, monkeypa
 
     # ---- 新預設已經被自己設的另一個動作用掉：那個動作先留著舊的，免得兩個動作搶同一組
     clash = {**old, "reply": "Ctrl+Shift+S"}
-    assert migrate_hotkeys(clash) == {**new8, "overlay": old["overlay"], "reply": "Ctrl+Shift+S"}
+    assert migrate_hotkeys(clash) == {**new, "overlay": old["overlay"], "reply": "Ctrl+Shift+S"}
 
     # ---- 壞掉的設定檔不會讓程式開不起來
     assert migrate_hotkeys(None) == new and migrate_hotkeys("x") == new
@@ -3212,7 +3212,7 @@ def test_hotkey_defaults_are_ctrl_shift_and_own_settings_stay(tmp_path, monkeypa
     try:
         done = service.settings_export()
         exported = json.loads((service.transcript_dir() / done["name"]).read_text(encoding="utf-8"))
-        assert exported["hotkeys_v"] == 2 and "hotkeys_v" not in exported["config"]
+        assert exported["hotkeys_v"] == 3 and "hotkeys_v" not in exported["config"]
         legacy = {"kind": exported["kind"], "version": 1, "app_version": "2.12.0", "config": {"hotkeys": {**old, "mic": "Ctrl+Alt+Q"}}}
         assert service.settings_import(legacy)["ok"]
         assert service.cfg["hotkeys"] == {**new, "mic": "Ctrl+Alt+Q"}
@@ -3408,7 +3408,7 @@ def test_health_check_lights(tmp_path, monkeypatch):
         assert (light("mic")["code"], light("mic")["name"]) == ("mic_found", "麥克風 (HyperX)")
         assert (light("listen")["code"], light("listen")["name"]) == ("listen_found", "耳機 (HyperX)")
         assert (light("screen")["state"], light("screen")["code"]) == ("off", "screen_none")
-        assert (light("hotkeys")["state"], light("hotkeys")["n"]) == ("ok", 13)
+        assert (light("hotkeys")["state"], light("hotkeys")["n"]) == ("ok", 5)
         assert (light("saving")["state"], light("saving")["folder"]) == ("ok", str(tmp_path))
         assert first["worst"] == "warn"
 
@@ -6888,7 +6888,7 @@ def test_seven_features_part_two(tmp_path, monkeypatch):
     assert assist.parse_replies("a ||| b\nc ||| d\ne ||| f\ng ||| h", "en") == [{"text": "a", "meaning": "b"}, {"text": "c", "meaning": "d"}, {"text": "e", "meaning": "f"}]
     assert [r["text"] for r in assist.parse_replies("왜 죽었어? někaký 몬스터 ||| 為什麼死了\n괜찮아 ||| 沒關係", "zh-TW", their_lang="ko")] == ["괜찮아"]
     assert assist.parse_replies("¿Qué tal? ||| 怎麼樣", "zh-TW", their_lang="es")[0]["text"] == "¿Qué tal?"      # 拉丁字母的語言照收
-    assert "reply" in hotkeys.ACTIONS and DEFAULTS["hotkeys"]["reply"] == "Ctrl+Shift+R"
+    assert "reply" in hotkeys.ACTIONS and DEFAULTS["hotkeys"]["reply"] == ""      # 2.23.0 起預設空著，要用的自己在設定裡設
     assert all({"reply_nothing", "reply_copied"} <= set(table) for table in hotkeys.NOTES.values())
 
     service = Service(tmp_path)
@@ -7212,7 +7212,8 @@ def test_snap_pick_phrases_and_call_outs(tmp_path, monkeypatch):
 
     # ---- 每種語言都有字、快速鍵不撞、預設不替人按鍵、檔案格式
     assert {"pick", "snap", "phrase"} <= set(hotkeys.ACTIONS) and set(DEFAULTS["hotkeys"]) == set(hotkeys.ACTIONS)
-    assert len(set(DEFAULTS["hotkeys"].values())) == len(hotkeys.ACTIONS) and all(hotkeys.normalize(c) == c for c in DEFAULTS["hotkeys"].values())
+    used = [c for c in DEFAULTS["hotkeys"].values() if c]      # 2.23.0：只有五組有預設
+    assert len(set(used)) == len(used) == 5 and all(hotkeys.normalize(c) == c for c in DEFAULTS["hotkeys"].values())
     assert DEFAULTS["pick_copy"] is False and DEFAULTS["alert_words"] == [] and {"pick_copy", "alert_words", "alert_sound"} <= EDITABLE
     for table in hotkeys.NOTES.values():
         assert {"pick_empty", "snap_nothing", "phrase_empty", "phrase_copied"} <= set(table)
@@ -7230,7 +7231,7 @@ def test_snap_pick_phrases_and_call_outs(tmp_path, monkeypatch):
     server = (root / "server.py").read_text(encoding="utf-8")
     app = (root / "ui" / "app.js").read_text(encoding="utf-8")
     assert 'route == "/api/phrases"' in server and "service.phrase_action(" in server
-    for piece in ('"phrase-add"', '"phrase-remove"', "data-phrase-edit", "mention-tag", '"pick", "snap", "phrase"'):
+    for piece in ('"phrase-add"', '"phrase-remove"', "data-phrase-edit", "mention-tag", '"snap", "reply", "pick", "phrase"'):
         assert piece in app, piece
     main = (root / "__main__.py").read_text(encoding="utf-8")
     assert all(flag in main for flag in ("--card", "--phrase-box", "--phrase-out", '"--mode"'))

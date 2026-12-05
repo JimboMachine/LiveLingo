@@ -1,4 +1,4 @@
-"""圖片來源（2.17.0）：拖進來的圖片檔、剪貼簿裡的截圖、網路攝影機拍一張。
+"""圖片來源（2.17.0）：拖進來的圖片檔、讀畫面頁選的圖片。
 這裡只負責把它們變成 BGR 的影像陣列；讀字和翻譯交給 service（跟框選翻譯走同一條路）。全部在這台電腦上，不連網路。"""
 
 import base64
@@ -54,44 +54,3 @@ def from_pil(image):
     return shrink(np.ascontiguousarray(rgb[:, :, ::-1]))
 
 
-def clipboard_image():
-    """剪貼簿裡的圖（Win+Shift+S 截的、從網頁複製的圖）；剪貼簿裡是圖片檔的話讀第一個。沒有就是 None。不是 Windows 一律 None。"""
-    if not IS_WIN:
-        return None
-    try:
-        from PIL import Image, ImageGrab
-
-        got = ImageGrab.grabclipboard()
-        if isinstance(got, list):      # 檔案總管裡複製的檔案
-            for path in got:
-                try:
-                    with Image.open(path) as image:
-                        return from_pil(image)
-                except OSError:
-                    continue
-            return None
-        return from_pil(got) if got is not None else None
-    except Exception:  # noqa: BLE001
-        return None
-
-
-def camera_frame(index: int = 0, warmup: int = 8):
-    """網路攝影機拍一張（拍完馬上關掉攝影機，不錄影也不存）。打不開就是 None。
-    前幾張常常太暗（自動曝光還沒調好），所以丟掉前 warmup 張。"""
-    try:
-        import cv2
-
-        cam = cv2.VideoCapture(int(index), cv2.CAP_DSHOW) if IS_WIN else cv2.VideoCapture(int(index))
-    except Exception:  # noqa: BLE001
-        return None
-    try:
-        if not cam.isOpened():
-            return None
-        frame = None
-        for _ in range(max(1, warmup)):
-            ok, got = cam.read()
-            if ok and got is not None:
-                frame = got
-        return shrink(frame) if frame is not None else None
-    finally:
-        cam.release()

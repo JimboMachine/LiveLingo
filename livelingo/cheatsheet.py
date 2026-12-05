@@ -1,4 +1,4 @@
-"""快捷鍵一覽小卡（2.17.0）：按一組鍵，浮動字幕上跳出現在所有的快速鍵（鍵盤和手把），不用記。
+"""快捷鍵一覽小卡（2.17.0）：按一組鍵，浮動字幕上跳出現在所有的快速鍵，不用記。
 動作的名字跟設定頁一樣，直接從介面的文字檔（ui/i18n.js 的 hk_ 開頭）拿，不另外翻一份。"""
 
 import json
@@ -32,9 +32,7 @@ def labels(lang: str) -> dict:
     return out
 
 
-def lines(hotkeys: dict, pads: dict, lang: str) -> list[str]:
-    """一行一個：「Ctrl+Shift+Q  快速輸入框」；手把的接在後面，組合用 [ ] 括起來（例如 [Back+A]）。"""
+def lines(hotkeys: dict, lang: str) -> list[str]:
+    """一行一個：「Ctrl+Shift+Q  快速輸入框」。"""
     names = labels(lang)
-    out = [f"{combo}  {names.get(action, action)}" for action, combo in hotkeys.items() if combo]
-    out += [f"[{combo}]  {names.get(action, action)}" for action, combo in pads.items() if combo]
-    return out
+    return [f"{combo}  {names.get(action, action)}" for action, combo in hotkeys.items() if combo]

@@ -1,5 +1,5 @@
 """2.20.0 的介面功能：新功能亮點標記、迷你模式、字體縮放、色盲友善配色、依電腦推薦設定、歷史時間軸、
-多份設定檔、工具列圖示顯示語言、減少動畫。"""
+多份設定檔、工具列圖示顯示語言、減少動畫。2.23.0 拿掉了迷你模式（留字幕列），設定檔併進主畫面的「模式」選單。"""
 
 import json
 import re
@@ -123,42 +123,6 @@ def test_overlay_reduce_motion_has_no_fade():
     assert ov._alpha(item, 100.0 + 10.0, 10.0, True) == 0.0 and ov._alpha(item, 5000.0, 0.0, True) == 1.0     # 時間到才消失；不會消失的照舊
 
 
-def test_window_mini_restores_geometry():
-    from livelingo.window import MINI_SIZE, WindowCtl
-
-    class Win:
-        width, height, x, y = 1000, 700, 40, 50
-
-        def __init__(self):
-            self.calls = []
-
-        def resize(self, w, h):
-            self.calls.append(("resize", w, h))
-            self.width, self.height = w, h
-
-        def move(self, x, y):
-            self.calls.append(("move", x, y))
-            self.x, self.y = x, y
-
-    class Svc:
-        view = "main"
-        cfg = {"mini": True}
-
-        def log(self, *a):
-            pass
-
-    win = Win()
-    ctl = WindowCtl(win, Svc())
-    ctl.mini(True)
-    assert win.calls[-1] == ("resize", *MINI_SIZE) and ctl.mini_geom == (1000, 700, 40, 50)
-    ctl.mini(True)      # 重複開：不會把「原本的大小」蓋成迷你的大小
-    assert ctl.mini_geom == (1000, 700, 40, 50)
-    ctl.mini(False)
-    assert win.calls[-2:] == [("resize", 1000, 700), ("move", 40, 50)] and ctl.mini_geom is None
-    ctl.mini(False)      # 沒開過就關：什麼都不做
-    assert len(win.calls) == 4
-
-
 def test_service_look_profiles_recommend_and_tips(tmp_path):
     from livelingo import highlights
     from livelingo.service import Service
@@ -166,17 +130,13 @@ def test_service_look_profiles_recommend_and_tips(tmp_path):
     service = Service(tmp_path)
     events = []
     service.hub.publish = lambda name, data=None: events.append((name, data))
-    minis = []
-    service.window = type("W", (), {"mini": lambda self, on: minis.append(on), "set_on_top": lambda self, on: None})()
     try:
         # 字體縮放：只收清單裡的值
         for bad in (80, "huge", True, None, 200):
             service.update_config({"ui_scale": bad})
         assert service.cfg["ui_scale"] == 100
-        service.update_config({"ui_scale": "130", "colorblind": True, "reduce_motion": True, "mini": True})
-        assert service.cfg["ui_scale"] == 130 and service.cfg["colorblind"] and service.cfg["reduce_motion"] and minis == [True]
-        service.update_config({"mini": False})
-        assert minis == [True, False]
+        service.update_config({"ui_scale": "130", "colorblind": True, "reduce_motion": True})
+        assert service.cfg["ui_scale"] == 130 and service.cfg["colorblind"] and service.cfg["reduce_motion"] and "mini" not in service.cfg.snapshot()
         assert "tips_seen" not in __import__("livelingo.config", fromlist=["EDITABLE"]).EDITABLE
         # 設定檔
         service.update_config({"quality": "high", "ui_scale": 115, "their_lang": "ko", "ui_lang": "en"})
@@ -228,21 +188,21 @@ def test_wiring_for_2_20_0():
     from livelingo.config import DEFAULTS, EDITABLE, UI_LANGS
 
     i18n = (ROOT / "ui" / "i18n.js").read_text(encoding="utf-8")
-    for key in ("lk_scale", "lk_cb_desc", "lk_motion", "lk_mini_toggle", "lk_tray", "nw_tag", "rc_title", "rc_pc_nogpu", "rc_why_low_ram", "rc_apply", "rc_s_accurate",
+    for key in ("lk_scale", "lk_cb_desc", "lk_motion", "lk_tray", "nw_tag", "rc_title", "rc_pc_nogpu", "rc_why_low_ram", "rc_apply", "rc_s_accurate",
                 "pf_title", "pf_remove", "pf_applied", "set_undo_other", "tl_title", "tl_count"):
         assert len(re.findall(rf"(?<![\w]){key}: \"", i18n)) == len(UI_LANGS), key
-    for key in ("ui_scale", "mini", "colorblind", "reduce_motion", "tray_lang"):
+    for key in ("ui_scale", "colorblind", "reduce_motion", "tray_lang"):
         assert key in DEFAULTS and key in EDITABLE, key
-    assert "tips_seen" in DEFAULTS and "tips_seen" not in EDITABLE and DEFAULTS["mini"] is False and DEFAULTS["ui_scale"] == 100
+    assert "tips_seen" in DEFAULTS and "tips_seen" not in EDITABLE and "mini" not in DEFAULTS and DEFAULTS["ui_scale"] == 100
     server = (ROOT / "server.py").read_text(encoding="utf-8")
     for call in ("tip_seen(", "recommend_state(", "recommend_apply(", "settings_profile(", "timeline_data("):
         assert f"service.{call}" in server, call
     app = (ROOT / "ui" / "app.js").read_text(encoding="utf-8")
-    for act in ("rc-apply", "pf-save", "pf-apply", "pf-remove", "tl-open"):
+    for act in ("rc-apply", "mode-save", "mode-apply", "mode-remove", "tl-open"):      # 2.23.0：設定檔的按鈕併進「模式」選單
         assert f'data-act="{act}"' in app and f'"{act}":' in app, act
-    assert '"mini-toggle":' in app
-    assert "profiles: (names) =>" in app and 'data-act="mini-toggle"' in (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
+    assert '"mini-toggle":' not in app
+    assert "profiles: (names) =>" in app and 'data-act="mini-toggle"' not in (ROOT / "ui" / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "ui" / "style.css").read_text(encoding="utf-8")
-    for selector in (':root[data-cb]', ':root[data-motion="reduce"]', '#app[data-mini="1"]', ".new-tag"):
+    for selector in (':root[data-cb]', ':root[data-motion="reduce"]', ".new-tag"):
         assert selector in css, selector
     assert json.loads((ROOT / "data" / "changes.json").read_text(encoding="utf-8"))["2.20.0"]["zh-TW"]

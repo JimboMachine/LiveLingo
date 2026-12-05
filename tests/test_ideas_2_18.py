@@ -1,5 +1,5 @@
 """2.18.0 的十個點子：背景降噪、左右耳分流、語氣小圖示、語音指令、自動選語音設定、通話紀錄匯出、
-聽到自我介紹就建議記住聲音、對方講太快的提醒、精華標記、這一場存成字幕檔。"""
+聽到自我介紹就建議記住聲音、對方講太快的提醒、精華標記、這一場存成字幕檔。2.23.0 拿掉了語音指令和語音暫停。"""
 
 import io
 import json
@@ -58,24 +58,6 @@ def test_tone_guesses():
         assert tone.guess(text) == want, text
     assert tone.guess("stop it!", loud=2.5) == "angry" and tone.guess("stop it", loud=1.0) == ""
     assert set(tone.WORDS) >= {"zh-TW", "en", "ko", "ja"} and tone.word("laugh", "xx") == "laughing"
-
-
-def test_voice_commands_only_whole_sentences():
-    from livelingo import voicecmd
-
-    assert voicecmd.match("暫停翻譯。", "zh-TW") == "pause"
-    assert voicecmd.match("請重翻上一句", "zh-TW") == "again"
-    assert voicecmd.match("Pause translation.", "ko") == "pause"              # 英文任何介面都可以
-    assert voicecmd.match("번역 멈춰 줘", "ko") == "pause"
-    assert voicecmd.match("翻訳を止めてください", "ja") == "pause"
-    assert voicecmd.match("Hey LiveLingo, mark this!", "en") == "mark"
-    assert voicecmd.match("我們先暫停翻譯這個話題", "zh-TW") == ""          # 句子裡提到不算
-    assert voicecmd.match("highlight", "en") == "" and voicecmd.match("", "en") == ""
-    from livelingo.config import UI_LANGS
-
-    assert set(voicecmd.PHRASES) == set(UI_LANGS)
-    for lang in UI_LANGS:
-        assert set(voicecmd.examples(lang)) == set(voicecmd.COMMANDS), lang
 
 
 def test_self_introductions():
@@ -141,7 +123,7 @@ def test_session_files():
     assert sessionlog.clock(3725) == "1:02:05" and sessionlog.clock(75) == "01:15"
 
 
-def test_service_voice_commands_pause_and_marks(tmp_path):
+def test_service_marks_and_session_files(tmp_path):
     from livelingo.service import Service
 
     service = Service(tmp_path)
@@ -152,17 +134,8 @@ def test_service_voice_commands_pause_and_marks(tmp_path):
     try:
         service.cfg.set(drop_echo=False, join_split=False)
         service._on_speech("mic", "暫停翻譯", "zh")
-        assert sent == [("spoken", "暫停翻譯")]                   # 預設關：照平常翻
-        service.update_config({"voice_commands": True})
-        service._on_speech("mic", "暫停翻譯。", "zh")
-        end = time.time() + 2
-        while not service.voice_paused and time.time() < end:
-            time.sleep(0.02)
-        assert service.voice_paused and len(sent) == 1 and ("voice_paused", True) in events
-        service._on_speech("loopback", "안녕하세요", "ko")
-        service._on_screen_line("gg", "en")
-        assert len(sent) == 1                                     # 暫停中：對方的話和畫面的字都不翻
-        assert service.set_voice_paused(False)["paused"] is False
+        assert sent == [("spoken", "暫停翻譯")]                   # 2.23.0：沒有語音指令了，照平常翻
+        assert not hasattr(service, "set_voice_paused")
         service._on_speech("loopback", "안녕하세요", "ko", length=1.2)
         assert sent[-1] == ("heard", "안녕하세요") and service._msg_len[2] == 1.2
 
@@ -259,23 +232,23 @@ def test_wiring_for_2_18_0():
 
     root = Path(__file__).resolve().parent.parent / "livelingo"
     i18n = (root / "ui" / "i18n.js").read_text(encoding="utf-8")
-    for key in ("tf_laugh", "ear_title", "dn_title", "sp_result", "vc_title", "vn_ask", "sl_fast", "ss_srt", "mk_title", "vp_text", "hk_mark",
+    for key in ("tf_laugh", "ear_title", "dn_title", "sp_result", "vn_ask", "sl_fast", "ss_srt", "mk_title", "hk_mark",
                 "n_speech_picked_slow"):
         assert len(re.findall(rf"(?<![\w]){key}: \"", i18n)) == len(UI_LANGS), key
-    for key in ("denoise", "ear_split", "tone_icons", "voice_commands", "speech_autopick", "intro_suggest", "slow_tip"):
+    for key in ("denoise", "ear_split", "tone_icons", "speech_autopick", "intro_suggest", "slow_tip"):
         assert key in DEFAULTS and key in EDITABLE, key
-    assert DEFAULTS["denoise"] is False and DEFAULTS["voice_commands"] is False and "speech_picked" not in EDITABLE
-    assert "mark" in hotkeys.ACTIONS and DEFAULTS["hotkeys"]["mark"] == "Ctrl+Shift+F3"
+    assert DEFAULTS["denoise"] is False and "voice_commands" not in DEFAULTS and "speech_picked" not in EDITABLE
+    assert "mark" in hotkeys.ACTIONS and DEFAULTS["hotkeys"]["mark"] == ""      # 2.23.0 起預設空著
     for lang in UI_LANGS:
-        for key in ("vc_pause", "mark_done", "slow_tip", "intro_heard"):
+        for key in ("mark_done", "slow_tip", "intro_heard"):
             assert key in hotkeys.NOTES[lang], (lang, key)
     server = (root / "server.py").read_text(encoding="utf-8")
-    for route, call in (("/api/marks", "marks_action("), ("/api/session", "session_export("), ("/api/voicepause", "set_voice_paused("),
+    for route, call in (("/api/marks", "marks_action("), ("/api/session", "session_export("),
                         ("/api/speedpick", "speech_repick(")):
         assert f'route == "{route}"' in server and f"service.{call}" in server, route
     app = (root / "ui" / "app.js").read_text(encoding="utf-8")
-    for act in ("mark-add", "mark-remove", "session-save", "speed-pick", "voice-name-keep", "slow-copy", "voice-resume"):
+    for act in ("mark-add", "mark-remove", "speed-pick", "voice-name-keep", "slow-copy", "tl-export"):      # 2.23.0：存這一場改在歷史頁每一場的「匯出」
         assert f'data-act="{act}"' in app and f'"{act}":' in app, act
-    for event in ("marks", "slow_tip", "voice_name", "voice_paused"):
+    for event in ("marks", "slow_tip", "voice_name"):
         assert f"{event}: (d) =>" in app, event
     assert json.loads((root / "data" / "changes.json").read_text(encoding="utf-8"))

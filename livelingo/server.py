@@ -314,20 +314,18 @@ class Server:
                         return self._json({"ok": False, "error": "unknown"})
                     if route == "/api/image":       # 拖進來的圖片（data URL，介面先縮小）：讀字翻譯（2.17.0）
                         return self._json(service.image_translate(str(body.get("data") or "")))
-                    if route == "/api/clipimage":   # 剪貼簿裡的圖
-                        return self._json(service.clipboard_translate())
-                    if route == "/api/camera":      # 攝影機拍一張
-                        return self._json(service.camera_translate())
                     if route == "/api/pin":         # 釘選句子：id、on
                         return self._json(service.pin_action(body.get("id"), bool(body.get("on", True))))
                     if route == "/api/marks":       # 精華標記：add / remove（id）/ clear（2.18.0）
                         return self._json(service.marks_action(str(body.get("action") or ""), int(body.get("id") or 0)))
+                    if route == "/api/histexport":  # 歷史頁「匯出這一段」：id（時間軸那一段）、kind = txt / srt / md / docx；open = 打開資料夾
+                        if body.get("open"):
+                            return self._json({"ok": service.open_transcript("folder")})
+                        return self._json(service.segment_export(str(body.get("id") or ""), str(body.get("kind") or "")))
                     if route == "/api/session":     # 這一場存成檔案：kind = md / docx / srt；open = 打開存好的資料夾
                         if body.get("open"):
                             return self._json({"ok": service.open_transcript("folder")})
                         return self._json(service.session_export(str(body.get("kind") or "")))
-                    if route == "/api/voicepause":  # 語音指令暫停之後，介面按「繼續翻譯」
-                        return self._json(service.set_voice_paused(bool(body.get("on"))))
                     if route == "/api/speedpick":   # 重新測速、自動選語音設定
                         return self._json(service.speech_repick())
                     if route == "/api/keys":        # 快捷鍵一覽小卡
@@ -357,8 +355,14 @@ class Server:
                         return self._json(service.name_answer(str(body.get("name") or ""), bool(body.get("keep"))))
                     if route == "/api/private":    # 隱私暫停：on
                         return self._json(service.set_private(bool(body.get("on"))))
-                    if route == "/api/scenario":   # 首頁的情境卡：name
+                    if route == "/api/scenario":   # 內建模式（以前的情境卡）：name
                         return self._json(service.apply_scenario(str(body.get("name") or "")))
+                    if route == "/api/mode":       # 主畫面的模式選單：action = apply / save / remove，name
+                        return self._json(service.mode_action(str(body.get("action") or ""), str(body.get("name") or "")))
+                    if route == "/api/run":        # 主畫面的大按鈕：on = 開始翻譯 / 停止
+                        return self._json(service.run(bool(body.get("on"))))
+                    if route == "/api/hint":       # 提示按了「知道了」：name
+                        return self._json(service.hint_seen(str(body.get("name") or "")))
                     if route == "/api/quality":    # 翻譯自我檢查：start / stop
                         return self._json(service.quality_action(str(body.get("action") or "")))
                     if route == "/api/speak":      # 念出我的譯文：試聽、列出裝好的語音

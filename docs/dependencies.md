@@ -551,7 +551,7 @@
 
 1. `hotkeys.py`、`config.py`、`guide.py`：ACTIONS 加了 mark：DEFAULTS hotkeys（Ctrl+Shift+F3）、help.json keys 段 13 種語言都要有 {mark}、guide.VALUES、介面 HOTKEYS、舊測試數快速鍵的地方
 2. `speech.py`、`core/denoise.py`：denoise 預設關；降噪只給 Whisper，聲紋（分辨說話者）用原本的聲音
-3. `service.py`、`voicecmd.py`：只看麥克風；voice_commands 預設關；暫停時對方的話和畫面的字都不翻，打字照常
+3. `service.py`：語音指令和暫停翻譯在 2.23.0 拿掉了（voicecmd.py 已刪）
 4. `app.js`、`i18n.js`、`style.css`：marks、slow_tip、voice_name、voice_paused 事件；#voice-help-section、#session-section、#vpause-row、#voice-name-row、#slow-row
 
 自動把關：測試會擋：降噪真的把噪音壓低又不改長度、語氣的判斷、語音指令只認整句、自我介紹的名字、講太快的提醒和冷卻、Word／Markdown／.srt 的內容、精華標記、暫停翻譯、單邊耳朵、自動選設定。真的吵雜遊戲聲、真的耳機分流要在你的電腦上試。
@@ -581,6 +581,15 @@
 5. `updater.py`、`paths.py`、`build.yml`：搶先版靠 GitHub 的預先發行（prerelease）；build.yml 要能發 beta 分支、免安裝版 zip（旁邊有 portable.txt）
 
 自動把關：測試會擋：遮蔽的規則（密碼詞、信箱、Luhn 卡號、金鑰、身分證字號，一般句子不誤遮）、歷史和單字本加密後讀得回來又不是明文、打不開的行不被丟掉也不被改、省電模式進出和只換回沒被動過的設定、安全模式、搶先版挑最新的發行、免安裝版的判斷。真的 Windows 資料保護（有 Windows 專用測試）、真的電池、按住 Shift 開啟、搶先版和免安裝版的發行要在你的電腦和 GitHub 上試。
+
+### 一次只給一件事：第一次開啟三頁、主畫面一顆「開始翻譯」、模式選單、用到才出現的提示、快速鍵只留五組預設；拿掉攝影機、語音指令、手把、剪貼簿圖片、迷你模式；匯出併成「匯出這一場」、練習併成一區（2.23.0）
+
+1. `config.py`、`hotkeys.py`、`guide.py`：HOTKEYS_V=3；V2_HOTKEYS 是 2.13.1～2.22.0 的預設；DEFAULTS hotkeys 只有 overlay、mic、copy、quick、snap 有值；help.json keys 段 13 種語言的 {名字} 要跟 DEFAULTS 一樣
+2. `config.py`、`service.py`、`profiles.py`：start_sources、mode_name、hints_seen；hints_seen 和 mode_name 在 SETTINGS_SKIP 和 profiles.SKIP（不跟著設定檔走）
+3. `service.py`、`server.py`、`sessionlog.py`：/api/mode、/api/run、/api/hint、/api/histexport；segment_export 的 id 要跟 timeline.build 的 id 一樣（先拿掉空句子）
+4. `app.js`、`i18n.js`、`style.css`：#run-row、#mode-btn、#mode-menu、#hint-bar、#btn-gear；主畫面藏側欄；13 種語言都要有 run_ mode_ hint_ wz_ ex_ 開頭的新字
+
+自動把關：測試會擋：被拿掉的檔案、設定、路徑、文字都不在了；快速鍵舊版預設升上來會空出那幾組、自己改過的不動；模式選單套用內建和自己存的、名字有記；開始翻譯只開選好的來源；提示一次只出一句、按過不再出；時間軸每一場都能匯出四種檔。真的 WebView2 畫面、真的快速鍵要在你的電腦上試。
 
 ## 每個部分牽動誰
 
@@ -618,7 +627,7 @@
 | 直播字幕（給 OBS 的網頁） | `livelingo/stream.py` | `service.py`：直播字幕：每則留言、翻到一半的譯文、刪掉、清空（on_message、on_partial、on_removed、clear）（改壞會報錯）<br>`service.py`：wall_on、url(wall=True)：副螢幕字幕牆用直播字幕頁（改壞不會報錯） |
 | 留言怎麼畫 | `livelingo/chatpaint.py` | `overlay.py`：留言怎麼畫；說話者的名字和顏色（speaker_name、speaker_color）（改壞會報錯）<br>`transcript.py`：說話的人的名字（NAMES、speaker_name）（改壞會報錯）<br>`history.py`：說話的人的名字（NAMES）（改壞會報錯）<br>`service.py`：外觀有哪些選項、設定畫面的預覽圖（改壞會報錯）<br>`inplace.py`：換行排字（_wrap）、字型、han_kind（改壞會報錯）<br>`sessionlog.py`：NAMES、speaker_name：誰說的（改壞會報錯） |
 | 框選聊天區 | `livelingo/region.py` | `quickbox.py`：顏色和字型（改壞會報錯）<br>`__main__.py`：框選模式（改壞會報錯）<br>`__main__.py`：框選翻譯用同一個框選程式（--mode snap）（改壞不會報錯）<br>`service.py`：框選結果（另開一個程式）（改壞不會報錯） |
-| 全域快速鍵 | `livelingo/hotkeys.py` | `service.py`：登記、狀態（ok／taken／off）、按下時做什麼；程式自己的短提示（略過幾則、引擎重開）也用 NOTES，介面那邊要有同名的 n_ 文字（改壞會報錯）<br>`app.js`：能用哪些鍵、動作名稱要一樣（改壞不會報錯）<br>`guide.py`：四個全域快速鍵的名稱（overlay、mic、copy、quick）（改壞不會報錯）<br>`gamepad.py`：動作名字跟 hotkeys.ACTIONS 一樣（service 用 HOTKEY_ACTIONS 過濾）（改壞不會報錯） |
+| 全域快速鍵 | `livelingo/hotkeys.py` | `service.py`：登記、狀態（ok／taken／off）、按下時做什麼；程式自己的短提示（略過幾則、引擎重開）也用 NOTES，介面那邊要有同名的 n_ 文字（改壞會報錯）<br>`app.js`：能用哪些鍵、動作名稱要一樣（改壞不會報錯）<br>`guide.py`：四個全域快速鍵的名稱（overlay、mic、copy、quick）（改壞不會報錯） |
 | 快速輸入框 | `livelingo/quickbox.py` | `service.py`：打的字（另開一個程式）（改壞不會報錯）<br>`__main__.py`：快速輸入模式（--quick-input）（改壞會報錯） |
 | 字幕記錄 | `livelingo/transcript.py` | `history.py`：冒號的寫法（COLON）（改壞會報錯）<br>`service.py`：字幕記錄（改壞會報錯） |
 | 記住的聲音（voices.json） | `livelingo/voicebook.py` | `service.py`：有開「記住取過名字的人」：取過名字的人存檔、下次開先放回來（改壞會報錯） |
@@ -634,11 +643,9 @@
 | 遊戲小工具：常見遊戲範本、自動找聊天框、頻道顏色歸類、玩家備註 | `livelingo/gametools.py`<br>`livelingo/data/game_templates.json` | `service.py`：template_region（範本）、find_chat_box（自動找聊天框）、channel_of（頻道色）、clean_players/players_in（玩家備註）（改壞會報錯） |
 | 劇情書：劇情對話框讀到的句子照遊戲分本記下來、匯出 | `livelingo/storybook.py` | `service.py`：StoryBook：劇情對話框翻好的句子 add；/api/story 讀、匯出、清掉（改壞會報錯） |
 | 框選翻譯相簿：截圖和翻好的句子一起存 | `livelingo/album.py` | `service.py`：Album：框選翻譯翻好後 add；/api/album、/api/album_image（改壞會報錯） |
-| 圖片來源：拖進來的圖片、剪貼簿的圖、攝影機拍一張，變成給讀字用的影像 | `livelingo/imagetext.py` | `service.py`：from_data_url（/api/image）、clipboard_image（clipimg 快速鍵）、camera_frame（/api/camera），讀字走 _read_image（改壞會報錯） |
-| 手把快捷鍵：讀 XInput 按鈕，Back＋鍵觸發跟鍵盤快速鍵一樣的動作 | `livelingo/gamepad.py` | `service.py`：Gamepad(_pad_action)、clean(gamepad_keys)、BUTTONS/DEFAULTS 給介面（改壞會報錯） |
+| 圖片來源：拖進來的圖片、剪貼簿的圖、攝影機拍一張，變成給讀字用的影像 | `livelingo/imagetext.py` | `service.py`：from_data_url（/api/image），讀字走 _read_image（2.23.0 拿掉了剪貼簿圖片和攝影機）（改壞會報錯） |
 | 快捷鍵一覽小卡：動作名字從 i18n.js 的 hk_ 拿 | `livelingo/cheatsheet.py` | `service.py`：show_keys：lines(hotkeys, 手把, 介面語言)（改壞會報錯） |
 | 語氣小圖示：從原文記號和聲音大小猜在笑、開玩笑、生氣、難過 | `livelingo/tone.py` | `service.py`：submit：對方的話 tone_icons 開著就 guess(text, loud) → msg.tone（改壞會報錯）<br>`overlay.py`：word(tone, 介面語言)：浮動字幕在譯文前面加 (笑) 這種短字（改壞會報錯） |
-| 語音指令：整句話就是指令才算，13 種介面語言的說法 | `livelingo/voicecmd.py` | `service.py`：_on_speech：麥克風整句 match(text, ui_lang) → _voice_command；state 的 voice_cmds 用 examples（改壞會報錯） |
 | 聽到自報名字：找出「我是 Mina」裡的名字 | `livelingo/introduce.py` | `service.py`：_listen_extras：name_in → voice_name 事件（要開分辨說話者），記住走 speaker_rename（改壞會報錯） |
 | 對方講太快：最近幾句沒把握或太快就提醒，附請對方慢一點的句子 | `livelingo/pace.py` | `service.py`：_listen_extras：PaceWatch.add → slow_tip 事件和浮動字幕提示 ask_in(語言)（改壞會報錯） |
 | 依這台電腦（顯示卡、記憶體、核心數）推薦翻譯品質和語音設定 | `livelingo/recommend.py` | `service.py`：recommend_state / recommend_apply（/api/recommend）：state(gpu, 設定)；套用前 _keep_backup（改壞會報錯） |
