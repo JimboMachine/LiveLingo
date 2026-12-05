@@ -15,19 +15,23 @@
   <!-- 主畫面 -->
   <section id="view-main" class="view">
     <header class="topbar">
-      <h1 class="view-title" data-i18n="nav_chat"></h1>
+      <h1 class="view-title sr-only" data-i18n="nav_chat"></h1>
+      <!-- 模式（2.23.0）：內建的遊戲／影片／通話／直播和自己存的設定合成一個選單 -->
+      <div class="mode-wrap">
+        <button class="mode-btn" id="mode-btn" data-act="mode-menu" aria-expanded="false" aria-haspopup="true"></button>
+        <div class="mode-menu" id="mode-menu" hidden></div>
+      </div>
       <div class="status" id="status"><span class="dot"></span><span id="status-text"></span></div>
       <button class="quality-chip" id="quality-chip" data-act="nav" data-to="quality" hidden></button>
       <div class="grow"></div>
       <button class="icon-btn" id="btn-private" data-act="private" aria-pressed="false">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
       </button>
-      <button class="rec-btn" id="btn-record" data-act="record" aria-pressed="false"></button>
       <button class="icon-btn" data-act="overlay-toggle" data-i18n-label="overlay_toggle" id="btn-overlay" aria-pressed="false">
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path d="M4 7h3M10 7h10M4 12h3M10 12h7M4 17h3M10 17h9"/></svg>
       </button>
-      <button class="icon-btn" data-act="mini-toggle" data-i18n-label="lk_mini_toggle" id="btn-mini">
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M10 14l-4 4M6 14v4h4M14 10l4-4M18 10V6h-4"/></svg>
+      <button class="icon-btn" id="btn-gear" data-act="open-settings" data-i18n-label="settings">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
     </header>
 
@@ -43,21 +47,23 @@
         </button>
       </div>
       <div class="lang-picker" id="lang-picker" hidden></div>
-      <div class="scen-row" id="scen-row" hidden></div>
-      <div class="cards" id="source-cards"></div>
+      <!-- 開始翻譯（2.23.0）：一個大按鈕，按下去打開第一次設定選好的來源；三張來源卡片收在「詳細」裡 -->
+      <div class="run" id="run-row"></div>
+      <div class="cards" id="source-cards" hidden></div>
       <div class="mic-row" id="safe-row" hidden></div>
       <div class="mic-row" id="priv-row" hidden></div>
-      <div class="mic-row" id="vpause-row" hidden></div>
       <div class="mic-row" id="name-row" hidden></div>
       <div class="mic-row" id="voice-name-row" hidden></div>
       <div class="mic-row" id="slow-row" hidden></div>
       <div class="mic-row" id="abbr-row" hidden></div>
       <div class="mic-row" id="mic-row" hidden></div>
-      <div class="mic-row" id="rec-row" hidden></div>
       <div class="region-row dim small" id="region-row" hidden></div>
     </div>
 
     <div class="messages" id="messages" aria-live="polite"></div>
+
+    <!-- 用到才出現的一句提示（2.23.0）：一次一句，按「知道了」就不再出現 -->
+    <div class="hint-bar" id="hint-bar" role="status" hidden></div>
 
     <form class="saybar" id="say-form">
       <label for="say" class="dim small" id="say-label"></label>

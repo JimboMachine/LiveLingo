@@ -58,7 +58,6 @@ DEFAULTS = {
     "copy_spoken": True,
     "learn_mode": False,         # 語言學習：字幕旁邊標出一兩個生字，可以收進單字本（learn.py）
     "ui_scale": 100,             # 全介面字體縮放（2.20.0）：90 / 100 / 115 / 130 / 150（%）
-    "mini": False,               # 迷你模式（2.20.0）：只留對話和輸入框，視窗縮小
     "colorblind": False,         # 色盲友善配色（2.20.0）：綠紅換成藍橘，狀態另外用形狀區分
     "reduce_motion": False,      # 減少動畫（2.20.0）：關掉閃爍、淡入淡出（系統設定要求減少動畫時自動跟著）
     "tray_lang": True,           # 工具列圖示角落寫「韓→中」（2.20.0）
@@ -103,19 +102,14 @@ DEFAULTS = {
     "combat_slow": True,         # 畫面一直大幅變動（戰鬥中）時少讀幾次
     "fullscreen_warn": True,     # 遊戲用獨佔全螢幕時提醒改成無邊框視窗
     "wall_monitor": 1,
-    # 2.17.0：手把快捷鍵、浮動字幕滑鼠靠近變淡、說話直接送進遊戲聊天（預設關：會替你按鍵，有些遊戲的防作弊不喜歡）、攝影機
-    "gamepad_on": False,         # 讀手把按鈕（Back＋另一顆鍵）來做快速鍵的事
-    "gamepad_keys": {"reply": "Back+A", "mic": "Back+X", "overlay": "Back+B", "snap": "Back+Y", "keys": "Back+Start"},
+    # 2.17.0：浮動字幕滑鼠靠近變淡、說話直接貼進遊戲聊天（預設關）
     "overlay_hover_fade": True,  # 滑鼠移到浮動字幕上就變很淡（本來就點得穿），看得到下面的遊戲按鈕
-    "chat_send": False,          # 我說的話翻好後，替我貼進遊戲的聊天框
+    "chat_send": False,          # 我說的話翻好後，替我打開遊戲的聊天框、貼上；不按 Enter，要不要送出由自己決定（2.23.0 起）
     "chat_send_open": "enter",   # 貼之前先按哪個鍵打開聊天框：enter / slash / t / none
-    "chat_send_enter": True,     # 貼完按 Enter 送出
-    "camera_index": 0,           # 用第幾台攝影機（0 = 第一台）           # 副螢幕字幕牆開在第幾個螢幕（oswin.monitors() 的順序）
     # 2.18.0：語音
     "denoise": False,            # 背景降噪：辨識之前先壓掉遊戲音樂、風扇、鍵盤聲（core/denoise.py）
     "ear_split": "off",          # 念對方的話給我聽時只放在一邊耳朵：off / left / right（原音照常從遊戲出來）
     "tone_icons": True,          # 語氣小圖示：對方在笑、生氣、開玩笑、難過時翻譯旁邊加一個圖示（tone.py）
-    "voice_commands": False,     # 語音指令：對麥克風說「暫停翻譯」「重翻上一句」等（voicecmd.py）
     "speech_autopick": True,     # 第一次用語音時測一下電腦多快，自動選語音辨識的設定
     "speech_picked": 0.0,        # 上次測到的速度（辨識 1 秒聲音要幾秒）；0 = 還沒測
     "intro_suggest": True,       # 聽到對方自報名字，問要不要把聲音記成那個名字（introduce.py）
@@ -143,10 +137,15 @@ DEFAULTS = {
     # 全域快速鍵（hotkeys.ACTIONS）：開關字幕、開關麥克風、複製我上一句的翻譯、叫出快速輸入框、回話建議……。空字串 = 不用。
     # 預設用 Ctrl+Shift+字母：Ctrl+Alt 在德文、法文、西班牙文等鍵盤上就是 AltGr，會跟打字（@、€、µ、{ }）撞。
     # 快速輸入框用 Q 不用 T：Ctrl+Shift+T 是所有瀏覽器的「重開剛關掉的分頁」，全域快速鍵會把它搶走。
-    "hotkeys": {"overlay": "Ctrl+Shift+S", "mic": "Ctrl+Shift+M", "copy": "Ctrl+Shift+C", "quick": "Ctrl+Shift+Q", "reply": "Ctrl+Shift+R",
-                "pick": "Ctrl+Shift+X", "snap": "Ctrl+Shift+F", "phrase": "Ctrl+Shift+P", "inplace": "Ctrl+Shift+O",
-                "private": "Ctrl+Shift+H", "clipimg": "Ctrl+Shift+Y", "keys": "Ctrl+Shift+F1", "mark": "Ctrl+Shift+F3"},
-    "hotkeys_v": 2,              # 快速鍵預設的版本：2 = Ctrl+Shift+字母（2.13.1 起）；舊設定檔沒有這個值，載入時只換掉還是舊預設的那幾個
+    # 2.23.0 起只預設五組（字幕、麥克風、複製、快速輸入框、框選翻譯）：太多組記不住，也容易跟遊戲搶鍵。其他動作預設空著，想要可以自己設。
+    "hotkeys": {"overlay": "Ctrl+Shift+S", "mic": "Ctrl+Shift+M", "copy": "Ctrl+Shift+C", "quick": "Ctrl+Shift+Q", "reply": "",
+                "pick": "", "snap": "Ctrl+Shift+F", "phrase": "", "inplace": "",
+                "private": "", "keys": "", "mark": ""},
+    "hotkeys_v": 3,              # 快速鍵預設的版本：2 = Ctrl+Shift+字母（2.13.1 起）、3 = 只預設五組（2.23.0 起）；載入舊設定檔時只換掉還是舊預設的那幾個
+    # 2.23.0：主畫面一個「開始翻譯」按鈕、模式選單、用到才出現的提示
+    "start_sources": {"screen": True, "listen": True, "mic": False},      # 按「開始翻譯」要打開哪幾個（第一次設定的第 2 頁選的）
+    "mode_name": "",             # 現在用的模式（情境的代號 game/video/call/stream，或自己存的模式名字）；空的 = 自訂
+    "hints_seen": [],            # 看過、按了「知道了」的提示（不能在介面改）
     "window": {"w": 980, "h": 720, "x": None, "y": None},
     "theme": "dark",             # 介面主題：dark / light / system（跟隨 Windows）
     "accent": "mint",            # 強調色：mint / blue / violet / rose / cyan
@@ -184,30 +183,41 @@ ACCENTS = ("mint", "blue", "violet", "rose", "cyan")
 EDITABLE = {"ui_lang", "theme", "accent", "my_lang", "their_lang", "their_auto", "auto_langs", "transcript_original", "close_to_tray", "tone", "tone_keep", "quality", "game_terms", "term_packs", "game_auto", "back_translate", "use_context",
             "remember_translations", "use_shared", "remember_works", "use_shown_translation",
             "voice_sensitivity", "end_silence", "speech_mode", "speech_device", "listen_apps", "regions", "overlay_form", "overlay_monitor", "drop_echo", "live_captions", "tell_speakers", "remember_speakers", "ptt", "ptt_key", "speaker_device", "speaker_name",
-            "mic_device", "mic_name", "also_english", "on_top", "show_pronunciation", "copy_spoken", "speak_out", "speak_device", "speak_name", "learn_mode", "learn_level", "ui_scale", "mini", "colorblind", "reduce_motion", "tray_lang", "battery_saver", "update_channel", "redact", "encrypt_data", "review_remind", "immerse", "hanja", "recap_auto", "pick_copy", "keep_words", "name_suggest", "name_skip", "game_start", "speak_heard", "speak_heard_screen", "speak_heard_device", "speak_heard_name", "join_split", "ocr_fix", "drop_fillers", "unsure_recheck", "unsure_view", "abbr_suggest", "abbr_skip", "cantonese", "slang_notes", "game_profile_auto", "story_book", "snap_album", "channel_colors", "player_notes", "combat_slow", "fullscreen_warn", "wall_monitor", "gamepad_on", "gamepad_keys", "overlay_hover_fade", "chat_send", "chat_send_open", "chat_send_enter", "camera_index", "denoise", "ear_split", "tone_icons", "voice_commands", "speech_autopick", "intro_suggest", "slow_tip", "inplace", "alert_words", "alert_sound", "update_check", "setup_done", "hotkeys", "history_keep", "history_days", "usage_keep", "engine_rest", "share_visible", "stream", "stream_original", "stream_mine",
+            "mic_device", "mic_name", "also_english", "on_top", "show_pronunciation", "copy_spoken", "speak_out", "speak_device", "speak_name", "learn_mode", "learn_level", "ui_scale", "colorblind", "reduce_motion", "tray_lang", "battery_saver", "update_channel", "redact", "encrypt_data", "review_remind", "immerse", "hanja", "recap_auto", "pick_copy", "keep_words", "name_suggest", "name_skip", "game_start", "speak_heard", "speak_heard_screen", "speak_heard_device", "speak_heard_name", "join_split", "ocr_fix", "drop_fillers", "unsure_recheck", "unsure_view", "abbr_suggest", "abbr_skip", "cantonese", "slang_notes", "game_profile_auto", "story_book", "snap_album", "channel_colors", "player_notes", "combat_slow", "fullscreen_warn", "wall_monitor", "overlay_hover_fade", "chat_send", "chat_send_open", "denoise", "ear_split", "tone_icons", "speech_autopick", "start_sources", "intro_suggest", "slow_tip", "inplace", "alert_words", "alert_sound", "update_check", "setup_done", "hotkeys", "history_keep", "history_days", "usage_keep", "engine_rest", "share_visible", "stream", "stream_original", "stream_mine",
             "overlay", "overlay_font", "overlay_seconds", "overlay_backdrop", "overlay_original", "overlay_mine",
             "overlay_family", "overlay_bold", "overlay_color", "overlay_outline", "overlay_names", "overlay_name_colors",
             "overlay_opacity", "overlay_align", "overlay_grow", "overlay_lines"}
 MAX_REGIONS = 6
 MAX_LAYOUTS = 5
-HOTKEYS_V = 2
+HOTKEYS_V = 3
 OLD_HOTKEYS = {"overlay": "Ctrl+Alt+S", "mic": "Ctrl+Alt+M", "copy": "Ctrl+Alt+C", "quick": "Ctrl+Alt+T", "reply": "Ctrl+Alt+R",
                "pick": "Ctrl+Alt+X", "snap": "Ctrl+Alt+F", "phrase": "Ctrl+Alt+P"}      # 2.12.0 以前的預設（只用來認「這個還是舊預設」）
+V2_HOTKEYS = {"reply": "Ctrl+Shift+R", "pick": "Ctrl+Shift+X", "phrase": "Ctrl+Shift+P", "inplace": "Ctrl+Shift+O",
+              "private": "Ctrl+Shift+H", "keys": "Ctrl+Shift+F1", "mark": "Ctrl+Shift+F3"}      # 2.13.1～2.22.0 的預設、2.23.0 起預設空著的那幾組
 
 
-def migrate_hotkeys(current: dict) -> dict:
+def migrate_hotkeys(current: dict, since: int = 1) -> dict:
     """舊預設（Ctrl+Alt+字母）換成新預設（Ctrl+Shift+字母）。自己設過的不動：跟舊預設不一樣的（換了別組、清空）都原樣留著。
-    新預設剛好已經被另一個動作用掉的（自己設的），那個動作先不換，免得兩個動作搶同一組鍵。"""
+    新預設剛好已經被另一個動作用掉的（自己設的），那個動作先不換，免得兩個動作搶同一組鍵。
+    since：設定檔記的 hotkeys_v。已經是 2 的不再看 Ctrl+Alt 那一批（那時候自己設成 Ctrl+Alt+R 就是自己設的）。"""
     if not isinstance(current, dict):
         return dict(DEFAULTS["hotkeys"])
-    keys = dict(current)
-    for name, old in OLD_HOTKEYS.items():
+    keys = {name: value for name, value in current.items() if name in DEFAULTS["hotkeys"]}      # 拿掉的動作（翻剪貼簿的圖）不留
+    for name, old in (OLD_HOTKEYS.items() if not isinstance(since, int) or since < 2 else ()):
+        if keys.get(name) == old and name in V2_HOTKEYS:      # 還是 2.12.0 以前的預設、2.23.0 起預設空著的：直接空著
+            keys[name] = ""
+            continue
         target = DEFAULTS["hotkeys"].get(name)
         if keys.get(name) != old or not target:
             continue
         if any(other != name and keys.get(other) == target for other in keys):
             continue
         keys[name] = target
+    for name, v2 in V2_HOTKEYS.items():      # 2.23.0：還是 2.13.1 預設的那幾組空出來；自己改過的不動
+        if keys.get(name) == v2:
+            keys[name] = ""
+    for name, value in DEFAULTS["hotkeys"].items():
+        keys.setdefault(name, value)
     return keys
 
 OVERLAY_FORMS = ("float", "bar")
@@ -271,7 +281,7 @@ class Config:
                 self.data["layout"] = 1
             version = saved.get("hotkeys_v", 1)
             if not isinstance(version, int) or version < HOTKEYS_V:      # 從舊版升上來：快速鍵預設改了，只換掉還是舊預設的，自己設過的不動
-                self.data["hotkeys"] = migrate_hotkeys(self.data["hotkeys"])
+                self.data["hotkeys"] = migrate_hotkeys(self.data["hotkeys"], version)
                 self.data["hotkeys_v"] = HOTKEYS_V
                 migrated = True
         old = self.data.get("region")

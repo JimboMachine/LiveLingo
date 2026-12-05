@@ -119,7 +119,7 @@ def test_private_pause_keeps_nothing(tmp_path, monkeypatch):
         service.set_private(False)
         service._post({**base, "id": 3, "original": "다시", "translated": "再一次"})
         assert service.history.count == 2
-        assert service.cfg["hotkeys"]["private"] == "Ctrl+Shift+H" and Service(tmp_path / "again").private is False
+        assert service.cfg["hotkeys"]["private"] == "" and Service(tmp_path / "again").private is False
     finally:
         service.shutdown()
 
@@ -189,10 +189,12 @@ def test_scenarios_change_display_and_sources(tmp_path):
         lang = service.cfg["my_lang"]
         done = service.apply_scenario("game")
         assert done == {"ok": True, "name": "game", "need_region": True}   # 還沒框區域：提醒先框
-        assert service.cfg["overlay_form"] == "float" and ("listen", True) in calls and ("screen", True) in calls
-        calls.clear()
+        # 2.23.0：還沒開始翻譯時只記下「開始翻譯」要開哪些，不自己打開
+        assert service.cfg["overlay_form"] == "float" and calls == [] and service.cfg["mode_name"] == "game"
+        assert service.cfg["start_sources"]["listen"] is True and service.cfg["start_sources"]["screen"] is True
+        service.sources["listen"]["on"] = True                             # 正在翻譯：換模式馬上換來源
         assert service.apply_scenario("video")["need_region"] is False
-        assert service.cfg["overlay_form"] == "bar" and ("screen", False) in calls and service.cfg["my_lang"] == lang
+        assert service.cfg["overlay_form"] == "bar" and service.cfg["start_sources"]["screen"] is False and service.cfg["my_lang"] == lang
         assert service.apply_scenario("call")["ok"] and service.cfg["drop_echo"] is True and service.sources["mic"]["on"]
         assert service.apply_scenario("nope") == {"ok": False, "error": "unknown"}
     finally:
@@ -279,9 +281,9 @@ def test_wiring_for_2_14_0():
                         ("/api/quality", "quality_action(")):
         assert f'route == "{route}"' in server and f"service.{call}" in server, route
     app = (root / "ui" / "app.js").read_text(encoding="utf-8")
-    for act in ("name-keep", "name-no", "private", "scenario", "quality-check", "region-story"):
+    for act in ("name-keep", "name-no", "private", "mode-apply", "quality-check", "region-story"):      # 2.23.0：情境卡變成主畫面的「模式」選單
         assert f'data-act="{act}"' in app and f'"{act}"' in app.replace(f'data-act="{act}"', ""), act
     html = (root / "ui" / "index.html").read_text(encoding="utf-8")
-    assert all(f'id="{i}"' in html for i in ("btn-private", "scen-row", "priv-row", "name-row"))
+    assert all(f'id="{i}"' in html for i in ("btn-private", "mode-menu", "priv-row", "name-row"))
     help_data = json.loads((root / "data" / "help.json").read_text(encoding="utf-8"))
     assert all("{private}" in next(s for s in v["sections"] if s["id"] == "keys")["items"][0] for v in help_data.values())

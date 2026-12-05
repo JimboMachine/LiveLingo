@@ -9,7 +9,7 @@ from pathlib import Path
 MAX_PROFILES = 8
 SKIP = ("window", "layout", "hotkeys_v", "setup_done", "tray_hint_shown", "seen_version", "region", "sources", "store_dir", "store_leftover",
         "stream_key", "ui_lang", "transcript_dir", "keep_words", "name_skip", "abbr_skip", "game_profiles", "player_notes", "tips_seen",
-        "review_reminded", "speech_picked", "overlay_layouts", "hotkeys")
+        "review_reminded", "speech_picked", "overlay_layouts", "hotkeys", "hints_seen", "mode_name")
 
 
 def clean_name(name) -> str:

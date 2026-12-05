@@ -10,7 +10,7 @@ import threading
 
 IS_WIN = sys.platform == "win32"
 
-ACTIONS = ("overlay", "mic", "copy", "quick", "reply", "pick", "snap", "phrase", "inplace", "private", "clipimg", "keys", "mark")      # 精華標記（2.18.0）、開關字幕、開關麥克風、複製上一句翻譯、快速輸入框、回話建議、翻剪貼簿的字、框選翻譯、常用句庫……、翻剪貼簿的圖、快捷鍵一覽（2.17.0）
+ACTIONS = ("overlay", "mic", "copy", "quick", "reply", "pick", "snap", "phrase", "inplace", "private", "keys", "mark")      # 精華標記（2.18.0）、開關字幕、開關麥克風、複製上一句翻譯、快速輸入框、回話建議、翻剪貼簿的字、框選翻譯、常用句庫……、翻剪貼簿的圖、快捷鍵一覽（2.17.0）
 MODS = {"Ctrl": 0x2, "Alt": 0x1, "Shift": 0x4, "Win": 0x8}      # 也是顯示的順序
 _NOREPEAT = 0x4000                                  # 按住不放不要一直重複觸發
 KEYS = {**{chr(c): c for c in range(ord("A"), ord("Z") + 1)}, **{str(d): ord(str(d)) for d in range(10)},
@@ -59,41 +59,41 @@ NOTES = {
 }
 
 
-# 2.17.0：剪貼簿圖片翻譯、攝影機、快捷鍵一覽、說話送進遊戲聊天
+# 2.17.0：快捷鍵一覽、說話貼進遊戲聊天
 _MORE = {
-    "zh-TW": {"clip_empty": "剪貼簿裡沒有圖片。先用 Win+Shift+S 截圖，再按這組鍵", "camera_failed": "打不開攝影機。確認有接上、沒有被別的程式用，也在 Windows 隱私權設定允許桌面應用程式使用相機", "keys_none": "還沒有設定任何快速鍵", "chat_sent": "已送進遊戲聊天"},
-    "zh-CN": {"clip_empty": "剪贴板里没有图片。先用 Win+Shift+S 截图，再按这组键", "camera_failed": "打不开摄像头。确认已接上、没有被别的程序占用，并在 Windows 隐私设置允许桌面应用使用相机", "keys_none": "还没有设置任何快捷键", "chat_sent": "已发送到游戏聊天"},
-    "en": {"clip_empty": "No copied image found. Take a screenshot with Win+Shift+S, then press this hotkey", "camera_failed": "Couldn't open the camera. Check it's connected, not used by another app, and allowed for desktop apps in Windows privacy settings", "keys_none": "No hotkeys are set", "chat_sent": "Sent to the game chat"},
-    "ko": {"clip_empty": "클립보드에 이미지가 없어요. Win+Shift+S로 캡처한 뒤 이 단축키를 누르세요", "camera_failed": "카메라를 열 수 없어요. 연결 상태, 다른 앱 사용 여부, Windows 개인 정보 설정의 데스크톱 앱 카메라 허용을 확인하세요", "keys_none": "설정된 단축키가 없어요", "chat_sent": "게임 채팅으로 보냈어요"},
-    "ja": {"clip_empty": "クリップボードに画像がありません。Win+Shift+S で撮ってからこのキーを押してください", "camera_failed": "カメラを開けません。接続、他のアプリの使用、Windows のプライバシー設定でデスクトップアプリのカメラ許可を確認してください", "keys_none": "ショートカットが設定されていません", "chat_sent": "ゲームのチャットに送りました"},
-    "vi": {"clip_empty": "Bộ nhớ tạm không có ảnh. Chụp bằng Win+Shift+S rồi bấm phím tắt này", "camera_failed": "Không mở được camera. Kiểm tra đã cắm, không bị ứng dụng khác dùng và đã cho phép ứng dụng máy tính dùng camera trong cài đặt quyền riêng tư Windows", "keys_none": "Chưa đặt phím tắt nào", "chat_sent": "Đã gửi vào chat game"},
-    "th": {"clip_empty": "คลิปบอร์ดไม่มีรูป ใช้ Win+Shift+S ถ่ายก่อน แล้วกดปุ่มลัดนี้", "camera_failed": "เปิดกล้องไม่ได้ ตรวจว่าเสียบอยู่ ไม่มีโปรแกรมอื่นใช้ และอนุญาตแอปเดสก์ท็อปใช้กล้องในการตั้งค่าความเป็นส่วนตัวของ Windows", "keys_none": "ยังไม่ได้ตั้งปุ่มลัด", "chat_sent": "ส่งเข้าแชทเกมแล้ว"},
-    "id": {"clip_empty": "Tidak ada gambar di papan klip. Ambil dengan Win+Shift+S, lalu tekan tombol pintas ini", "camera_failed": "Kamera tidak bisa dibuka. Pastikan tersambung, tidak dipakai aplikasi lain, dan diizinkan untuk aplikasi desktop di pengaturan privasi Windows", "keys_none": "Belum ada tombol pintas", "chat_sent": "Dikirim ke chat game"},
-    "es": {"clip_empty": "No hay imagen en el portapapeles. Captura con Win+Shift+S y pulsa este atajo", "camera_failed": "No se pudo abrir la cámara. Comprueba que esté conectada, que no la use otra app y que la privacidad de Windows permita la cámara a apps de escritorio", "keys_none": "No hay atajos configurados", "chat_sent": "Enviado al chat del juego"},
-    "pt": {"clip_empty": "Não há imagem na área de transferência. Capture com Win+Shift+S e aperte este atalho", "camera_failed": "Não foi possível abrir a câmera. Verifique se está conectada, se outro app não a usa e se a privacidade do Windows permite a câmera para apps de desktop", "keys_none": "Nenhum atalho configurado", "chat_sent": "Enviado ao chat do jogo"},
-    "ru": {"clip_empty": "В буфере обмена нет картинки. Сделайте снимок Win+Shift+S и нажмите это сочетание", "camera_failed": "Не удалось открыть камеру. Проверьте подключение, не занята ли она другой программой и разрешена ли камера для классических приложений в настройках конфиденциальности Windows", "keys_none": "Горячие клавиши не заданы", "chat_sent": "Отправлено в чат игры"},
-    "de": {"clip_empty": "Kein Bild in der Zwischenablage. Mit Win+Umschalt+S aufnehmen, dann dieses Kürzel drücken", "camera_failed": "Kamera ließ sich nicht öffnen. Prüfe Anschluss, ob eine andere App sie nutzt und ob Desktop-Apps in den Windows-Datenschutzeinstellungen die Kamera nutzen dürfen", "keys_none": "Keine Tastenkürzel festgelegt", "chat_sent": "In den Spielchat gesendet"},
-    "fr": {"clip_empty": "Pas d'image dans le presse-papiers. Capturez avec Win+Maj+S, puis appuyez sur ce raccourci", "camera_failed": "Impossible d'ouvrir la caméra. Vérifiez qu'elle est branchée, libre, et autorisée pour les applis de bureau dans la confidentialité de Windows", "keys_none": "Aucun raccourci défini", "chat_sent": "Envoyé dans le chat du jeu"},
+    "zh-TW": {"keys_none": "還沒有設定任何快速鍵", "chat_pasted": "已貼進遊戲聊天，確認後按 Enter 送出"},
+    "zh-CN": {"keys_none": "还没有设置任何快捷键", "chat_pasted": "已粘贴到游戏聊天，确认后按 Enter 发送"},
+    "en": {"keys_none": "No hotkeys are set", "chat_pasted": "Pasted into the game chat. Check it, then press Enter to send"},
+    "ko": {"keys_none": "설정된 단축키가 없어요", "chat_pasted": "게임 채팅에 붙여 넣었어요. 확인하고 Enter를 눌러 보내세요"},
+    "ja": {"keys_none": "ショートカットが設定されていません", "chat_pasted": "ゲームのチャットに貼り付けました。確認してから Enter で送信してください"},
+    "vi": {"keys_none": "Chưa đặt phím tắt nào", "chat_pasted": "Đã dán vào chat game. Kiểm tra rồi bấm Enter để gửi"},
+    "th": {"keys_none": "ยังไม่ได้ตั้งปุ่มลัด", "chat_pasted": "วางลงแชทเกมแล้ว ตรวจดูแล้วกด Enter เพื่อส่ง"},
+    "id": {"keys_none": "Belum ada tombol pintas", "chat_pasted": "Sudah ditempel di chat game. Periksa, lalu tekan Enter untuk mengirim"},
+    "es": {"keys_none": "No hay atajos configurados", "chat_pasted": "Pegado en el chat del juego. Revísalo y pulsa Enter para enviar"},
+    "pt": {"keys_none": "Nenhum atalho configurado", "chat_pasted": "Colado no chat do jogo. Confira e aperte Enter para enviar"},
+    "ru": {"keys_none": "Горячие клавиши не заданы", "chat_pasted": "Вставлено в чат игры. Проверьте и нажмите Enter, чтобы отправить"},
+    "de": {"keys_none": "Keine Tastenkürzel festgelegt", "chat_pasted": "In den Spielchat eingefügt. Prüfen und mit Enter senden"},
+    "fr": {"keys_none": "Aucun raccourci défini", "chat_pasted": "Collé dans le chat du jeu. Vérifiez, puis appuyez sur Entrée pour envoyer"},
 }
 for _lang, _texts in _MORE.items():
     NOTES[_lang].update(_texts)
 
 
-# 2.18.0：語音指令、精華標記、對方講太快、聽到自我介紹
+# 2.18.0：精華標記、對方講太快、聽到自我介紹
 _MORE_218 = {
-    "zh-TW": {"vc_pause": "語音指令：暫停翻譯（說「繼續翻譯」恢復）", "vc_resume": "語音指令：繼續翻譯", "vc_again": "語音指令：重翻上一句", "vc_again_none": "還沒有可以重翻的句子", "vc_clear": "語音指令：已清除字幕", "mark_done": "已標記精華 {time}", "slow_tip": "對方說得有點快。可以請他慢一點：{phrase}", "intro_heard": "聽到 {name} 自我介紹。到 LiveLingo 視窗可以把這個聲音記成 {name}"},
-    "zh-CN": {"vc_pause": "语音指令：暂停翻译（说“继续翻译”恢复）", "vc_resume": "语音指令：继续翻译", "vc_again": "语音指令：重翻上一句", "vc_again_none": "还没有可以重翻的句子", "vc_clear": "语音指令：已清除字幕", "mark_done": "已标记精华 {time}", "slow_tip": "对方说得有点快。可以请他慢一点：{phrase}", "intro_heard": "听到 {name} 自我介绍。到 LiveLingo 窗口可以把这个声音记成 {name}"},
-    "en": {"vc_pause": "Voice command: translation paused (say “resume translation” to continue)", "vc_resume": "Voice command: translation resumed", "vc_again": "Voice command: translating the last sentence again", "vc_again_none": "Nothing to translate again yet", "vc_clear": "Voice command: subtitles cleared", "mark_done": "Highlight marked at {time}", "slow_tip": "They're talking a bit fast. You could ask: {phrase}", "intro_heard": "{name} introduced themselves. You can save this voice as {name} in the LiveLingo window"},
-    "ko": {"vc_pause": "음성 명령: 번역 일시정지(“번역 계속”이라고 하면 다시 시작)", "vc_resume": "음성 명령: 번역 다시 시작", "vc_again": "음성 명령: 마지막 문장 다시 번역", "vc_again_none": "다시 번역할 문장이 아직 없어요", "vc_clear": "음성 명령: 자막을 지웠어요", "mark_done": "하이라이트 표시 {time}", "slow_tip": "상대가 조금 빨리 말해요. 이렇게 부탁해 보세요: {phrase}", "intro_heard": "{name} 님이 자기소개를 했어요. LiveLingo 창에서 이 목소리를 {name}(으)로 저장할 수 있어요"},
-    "ja": {"vc_pause": "音声コマンド：翻訳を一時停止（「翻訳再開」で再開）", "vc_resume": "音声コマンド：翻訳を再開", "vc_again": "音声コマンド：直前の文をもう一度翻訳", "vc_again_none": "まだもう一度翻訳できる文がありません", "vc_clear": "音声コマンド：字幕を消しました", "mark_done": "ハイライトを付けました {time}", "slow_tip": "相手の話が少し速いです。こう頼めます：{phrase}", "intro_heard": "{name} さんが自己紹介しました。LiveLingo の画面でこの声を {name} として保存できます"},
-    "vi": {"vc_pause": "Lệnh giọng nói: tạm dừng dịch (nói “tiếp tục dịch” để dịch lại)", "vc_resume": "Lệnh giọng nói: tiếp tục dịch", "vc_again": "Lệnh giọng nói: dịch lại câu vừa rồi", "vc_again_none": "Chưa có câu nào để dịch lại", "vc_clear": "Lệnh giọng nói: đã xóa phụ đề", "mark_done": "Đã đánh dấu điểm nhấn {time}", "slow_tip": "Họ nói hơi nhanh. Bạn có thể nhờ: {phrase}", "intro_heard": "{name} vừa tự giới thiệu. Bạn có thể lưu giọng này thành {name} trong cửa sổ LiveLingo"},
-    "th": {"vc_pause": "คำสั่งเสียง: หยุดแปลชั่วคราว (พูด “แปลต่อ” เพื่อแปลต่อ)", "vc_resume": "คำสั่งเสียง: แปลต่อแล้ว", "vc_again": "คำสั่งเสียง: แปลประโยคล่าสุดใหม่", "vc_again_none": "ยังไม่มีประโยคให้แปลใหม่", "vc_clear": "คำสั่งเสียง: ล้างซับแล้ว", "mark_done": "ทำเครื่องหมายไฮไลต์ {time}", "slow_tip": "อีกฝ่ายพูดเร็วไปหน่อย ลองขอว่า: {phrase}", "intro_heard": "{name} แนะนำตัวแล้ว บันทึกเสียงนี้เป็น {name} ได้ในหน้าต่าง LiveLingo"},
-    "id": {"vc_pause": "Perintah suara: terjemahan dijeda (ucapkan “lanjutkan terjemahan” untuk lanjut)", "vc_resume": "Perintah suara: terjemahan dilanjutkan", "vc_again": "Perintah suara: menerjemahkan ulang kalimat terakhir", "vc_again_none": "Belum ada kalimat untuk diterjemahkan ulang", "vc_clear": "Perintah suara: subtitle dihapus", "mark_done": "Sorotan ditandai {time}", "slow_tip": "Mereka bicara agak cepat. Kamu bisa minta: {phrase}", "intro_heard": "{name} memperkenalkan diri. Kamu bisa menyimpan suara ini sebagai {name} di jendela LiveLingo"},
-    "es": {"vc_pause": "Comando de voz: traducción en pausa (di “reanudar traducción” para seguir)", "vc_resume": "Comando de voz: traducción reanudada", "vc_again": "Comando de voz: traduciendo otra vez la última frase", "vc_again_none": "Aún no hay frase para traducir otra vez", "vc_clear": "Comando de voz: subtítulos borrados", "mark_done": "Momento marcado {time}", "slow_tip": "Hablan un poco rápido. Puedes pedir: {phrase}", "intro_heard": "{name} se presentó. Puedes guardar esta voz como {name} en la ventana de LiveLingo"},
-    "pt": {"vc_pause": "Comando de voz: tradução pausada (diga “retomar tradução” para continuar)", "vc_resume": "Comando de voz: tradução retomada", "vc_again": "Comando de voz: traduzindo de novo a última frase", "vc_again_none": "Ainda não há frase para traduzir de novo", "vc_clear": "Comando de voz: legendas limpas", "mark_done": "Destaque marcado {time}", "slow_tip": "Estão falando um pouco rápido. Você pode pedir: {phrase}", "intro_heard": "{name} se apresentou. Você pode salvar esta voz como {name} na janela do LiveLingo"},
-    "ru": {"vc_pause": "Голосовая команда: перевод на паузе (скажите «продолжить перевод»)", "vc_resume": "Голосовая команда: перевод продолжен", "vc_again": "Голосовая команда: переводим последнюю фразу заново", "vc_again_none": "Пока нечего переводить заново", "vc_clear": "Голосовая команда: субтитры очищены", "mark_done": "Момент отмечен {time}", "slow_tip": "Собеседник говорит быстровато. Можно попросить: {phrase}", "intro_heard": "{name} представился. В окне LiveLingo можно сохранить этот голос как {name}"},
-    "de": {"vc_pause": "Sprachbefehl: Übersetzung pausiert („Übersetzung fortsetzen“ sagen zum Weitermachen)", "vc_resume": "Sprachbefehl: Übersetzung fortgesetzt", "vc_again": "Sprachbefehl: letzter Satz wird neu übersetzt", "vc_again_none": "Noch kein Satz zum Neuübersetzen", "vc_clear": "Sprachbefehl: Untertitel gelöscht", "mark_done": "Highlight markiert {time}", "slow_tip": "Dein Gegenüber spricht etwas schnell. Du kannst fragen: {phrase}", "intro_heard": "{name} hat sich vorgestellt. Im LiveLingo-Fenster kannst du diese Stimme als {name} speichern"},
-    "fr": {"vc_pause": "Commande vocale : traduction en pause (dites « reprendre la traduction » pour continuer)", "vc_resume": "Commande vocale : traduction reprise", "vc_again": "Commande vocale : nouvelle traduction de la dernière phrase", "vc_again_none": "Pas encore de phrase à retraduire", "vc_clear": "Commande vocale : sous-titres effacés", "mark_done": "Moment fort marqué {time}", "slow_tip": "On vous parle un peu vite. Vous pouvez demander : {phrase}", "intro_heard": "{name} s'est présenté. Vous pouvez enregistrer cette voix comme {name} dans la fenêtre LiveLingo"},
+    "zh-TW": {"mark_done": "已標記精華 {time}", "slow_tip": "對方說得有點快。可以請他慢一點：{phrase}", "intro_heard": "聽到 {name} 自我介紹。到 LiveLingo 視窗可以把這個聲音記成 {name}"},
+    "zh-CN": {"mark_done": "已标记精华 {time}", "slow_tip": "对方说得有点快。可以请他慢一点：{phrase}", "intro_heard": "听到 {name} 自我介绍。到 LiveLingo 窗口可以把这个声音记成 {name}"},
+    "en": {"mark_done": "Highlight marked at {time}", "slow_tip": "They're talking a bit fast. You could ask: {phrase}", "intro_heard": "{name} introduced themselves. You can save this voice as {name} in the LiveLingo window"},
+    "ko": {"mark_done": "하이라이트 표시 {time}", "slow_tip": "상대가 조금 빨리 말해요. 이렇게 부탁해 보세요: {phrase}", "intro_heard": "{name} 님이 자기소개를 했어요. LiveLingo 창에서 이 목소리를 {name}(으)로 저장할 수 있어요"},
+    "ja": {"mark_done": "ハイライトを付けました {time}", "slow_tip": "相手の話が少し速いです。こう頼めます：{phrase}", "intro_heard": "{name} さんが自己紹介しました。LiveLingo の画面でこの声を {name} として保存できます"},
+    "vi": {"mark_done": "Đã đánh dấu điểm nhấn {time}", "slow_tip": "Họ nói hơi nhanh. Bạn có thể nhờ: {phrase}", "intro_heard": "{name} vừa tự giới thiệu. Bạn có thể lưu giọng này thành {name} trong cửa sổ LiveLingo"},
+    "th": {"mark_done": "ทำเครื่องหมายไฮไลต์ {time}", "slow_tip": "อีกฝ่ายพูดเร็วไปหน่อย ลองขอว่า: {phrase}", "intro_heard": "{name} แนะนำตัวแล้ว บันทึกเสียงนี้เป็น {name} ได้ในหน้าต่าง LiveLingo"},
+    "id": {"mark_done": "Sorotan ditandai {time}", "slow_tip": "Mereka bicara agak cepat. Kamu bisa minta: {phrase}", "intro_heard": "{name} memperkenalkan diri. Kamu bisa menyimpan suara ini sebagai {name} di jendela LiveLingo"},
+    "es": {"mark_done": "Momento marcado {time}", "slow_tip": "Hablan un poco rápido. Puedes pedir: {phrase}", "intro_heard": "{name} se presentó. Puedes guardar esta voz como {name} en la ventana de LiveLingo"},
+    "pt": {"mark_done": "Destaque marcado {time}", "slow_tip": "Estão falando um pouco rápido. Você pode pedir: {phrase}", "intro_heard": "{name} se apresentou. Você pode salvar esta voz como {name} na janela do LiveLingo"},
+    "ru": {"mark_done": "Момент отмечен {time}", "slow_tip": "Собеседник говорит быстровато. Можно попросить: {phrase}", "intro_heard": "{name} представился. В окне LiveLingo можно сохранить этот голос как {name}"},
+    "de": {"mark_done": "Highlight markiert {time}", "slow_tip": "Dein Gegenüber spricht etwas schnell. Du kannst fragen: {phrase}", "intro_heard": "{name} hat sich vorgestellt. Im LiveLingo-Fenster kannst du diese Stimme als {name} speichern"},
+    "fr": {"mark_done": "Moment fort marqué {time}", "slow_tip": "On vous parle un peu vite. Vous pouvez demander : {phrase}", "intro_heard": "{name} s'est présenté. Vous pouvez enregistrer cette voix comme {name} dans la fenêtre LiveLingo"},
 }
 for _lang, _texts in _MORE_218.items():
     NOTES[_lang].update(_texts)

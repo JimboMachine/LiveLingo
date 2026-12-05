@@ -1,45 +1,18 @@
 """2.17.0 的九個點子：手把快捷鍵、條漫長圖模式、拖圖片進來翻、剪貼簿圖片翻譯、說話直接送進遊戲聊天、
-滑鼠靠近變淡、釘選句子、快捷鍵一覽、攝影機翻實物。"""
+滑鼠靠近變淡、釘選句子、快捷鍵一覽、攝影機翻實物。2.23.0 拿掉了手把、剪貼簿圖片、攝影機；送進遊戲聊天改成只貼上不送出。"""
 
 import base64
 import json
-
-
-def test_gamepad_combos_and_matcher():
-    from livelingo import gamepad as g
-
-    assert g.normalize("back + a") == "Back+A" and g.normalize("A+Back") == "Back+A"
-    assert g.normalize("rb+lb+y") == "LB+RB+Y"
-    for bad in ("A", "A+B", "Back", "Back+Nope", "Back+A+A", "LB+A", "Back+A+B+X", ""):
-        assert g.normalize(bad) == "", bad
-    assert g.clean({"reply": "back+a", "mic": "Back+A", "nope": "Back+B", "snap": "A+B"}, ("reply", "mic", "snap")) == {"reply": "Back+A"}
-    m = g.Matcher({"reply": "Back+A", "snap": "LB+RB+A"})
-    back, a, lb, rb = g.BUTTONS["Back"], g.BUTTONS["A"], g.BUTTONS["LB"], g.BUTTONS["RB"]
-    assert m.feed(back) == "" and m.feed(back | a) == "reply" and m.feed(back | a) == ""      # 按著不放不重複
-    assert m.feed(0) == "" and m.feed(a) == ""                                              # 只按 A：遊戲自己的鍵
-    assert m.feed(lb | rb | a) == "snap"
-
-    fired = []
-    pad = g.Gamepad(fired.append, read=iter([0, back, back | a, back | a, 0] + [0] * 400).__next__, interval=0.001)
-    pad.set({"reply": "Back+A"})
-    assert pad.start()
-    import time
-
-    end = time.time() + 2
-    while not fired and time.time() < end:
-        time.sleep(0.01)
-    pad.stop()
-    assert fired == ["reply"]
 
 
 def test_cheatsheet_uses_ui_labels():
     from livelingo import cheatsheet
 
     labels = cheatsheet.labels("zh-TW")
-    assert labels["quick"] == "快速輸入框" and labels["clipimg"] and labels["keys"]
+    assert labels["quick"] == "快速輸入框" and labels["keys"] and "clipimg" not in labels
     assert cheatsheet.labels("xx")["quick"] == cheatsheet.labels("en")["quick"]
-    lines = cheatsheet.lines({"quick": "Ctrl+Shift+Q", "mic": ""}, {"reply": "Back+A"}, "en")
-    assert lines == [f"Ctrl+Shift+Q  {cheatsheet.labels('en')['quick']}", f"[Back+A]  {cheatsheet.labels('en')['reply']}"]
+    lines = cheatsheet.lines({"quick": "Ctrl+Shift+Q", "mic": ""}, "en")      # 沒設的不列
+    assert lines == [f"Ctrl+Shift+Q  {cheatsheet.labels('en')['quick']}"]
 
 
 def test_image_decoding(tmp_path):
@@ -56,7 +29,7 @@ def test_image_decoding(tmp_path):
     assert imagetext.from_data_url(url) is not None
     assert imagetext.from_data_url("data:text/plain;base64,aGk=") is None and imagetext.from_data_url("nope") is None
     assert imagetext.decode(b"not an image") is None and imagetext.decode(b"") is None
-    assert imagetext.clipboard_image() is None or True          # 不是 Windows：None
+    assert not hasattr(imagetext, "clipboard_image") and not hasattr(imagetext, "camera_frame")      # 2.23.0 拿掉了
 
 
 def test_images_go_through_the_reader(tmp_path, monkeypatch):
@@ -89,17 +62,7 @@ def test_images_go_through_the_reader(tmp_path, monkeypatch):
         assert service.image_translate("bad") == {"ok": False, "error": "bad_image"}
         assert service.image_translate(url) == {"ok": True, "n": 1} and sent[-1] == ("screen", "메뉴 김치찌개", True)
         assert cards == []                                                         # 拖進來的：只在對話裡
-        monkeypatch.setattr(imagetext, "clipboard_image", lambda: np.full((60, 200, 3), 255, np.uint8))
-        assert service.clipboard_translate()["ok"] and len(cards) == 1             # 剪貼簿：小卡（人在遊戲裡）
-        monkeypatch.setattr(imagetext, "clipboard_image", lambda: None)
-        assert service.clipboard_translate()["error"] == "clip_empty"
-        monkeypatch.setattr(imagetext, "camera_frame", lambda index: None)
-        assert service.camera_translate()["error"] == "camera_failed"
-        got = []
-        monkeypatch.setattr(imagetext, "camera_frame", lambda index: (got.append(index), np.full((60, 200, 3), 255, np.uint8))[1])
-        service.update_config({"camera_index": 1})
-        assert service.camera_translate()["ok"] and got == [1]
-        assert "camera_index" not in service.update_config({"camera_index": 42}).get("changed", [])
+        assert not hasattr(service, "clipboard_translate") and not hasattr(service, "camera_translate")      # 2.23.0 拿掉了
         Ocr.lines = []
         assert service.image_translate(url) == {"ok": False, "error": "no_text"}
     finally:
@@ -208,23 +171,17 @@ def test_chat_send_only_my_speech(tmp_path, monkeypatch):
         service.shutdown()
 
 
-def test_hotkeys_and_gamepad_in_the_service(tmp_path):
+def test_keys_card_in_the_service(tmp_path):
     from livelingo.service import Service
 
     service = Service(tmp_path)
     events = []
     service.hub.publish = lambda name, data=None: events.append((name, data))
     try:
+        service.update_config({"hotkeys": {"keys": "Ctrl+Shift+F1"}})      # 2.23.0 起預設空著
         assert service.show_keys() and events[-1][0] == "keys_card"
         assert any("Ctrl+Shift+F1" in line for line in events[-1][1]["lines"])
-        service.update_config({"gamepad_keys": {"reply": "back+a", "snap": "A"}})
-        assert service.cfg["gamepad_keys"] == {"reply": "Back+A"}
-        fired = []
-        service._hotkey = fired.append
-        service._pad_action("reply")
-        service._pad_action("nope")
-        assert fired == ["reply"]
-        assert service.state()["gamepad"]["defaults"]["reply"] == "Back+A"
+        assert "gamepad" not in service.state() and "gamepad_keys" not in service.cfg.snapshot()
     finally:
         service.shutdown()
 
@@ -237,18 +194,21 @@ def test_wiring_for_2_17_0():
 
     root = Path(__file__).resolve().parent.parent / "livelingo"
     i18n = (root / "ui" / "i18n.js").read_text(encoding="utf-8")
-    for key in ("pin_on", "comic_title", "img_title", "img_err_no_text", "cam_shoot", "hk_clipimg", "hk_keys_desc", "pad_title", "keys_title",
-                "hover_title", "cs2_warn"):
+    for key in ("pin_on", "comic_title", "img_title", "img_err_no_text", "hk_keys_desc", "keys_title", "hover_title", "cs2_warn"):
         assert len(re.findall(rf"(?<![\w]){key}: \"", i18n)) == len(UI_LANGS), key
-    for key in ("gamepad_on", "gamepad_keys", "overlay_hover_fade", "chat_send", "chat_send_open", "chat_send_enter", "camera_index"):
+    for key in ("cam_shoot", "hk_clipimg", "pad_title"):
+        assert f"{key}:" not in i18n, key
+    for key in ("overlay_hover_fade", "chat_send", "chat_send_open"):
         assert key in DEFAULTS and key in EDITABLE, key
-    assert DEFAULTS["chat_send"] is False and DEFAULTS["gamepad_on"] is False
+    for key in ("gamepad_on", "gamepad_keys", "chat_send_enter", "camera_index"):
+        assert key not in DEFAULTS, key
+    assert DEFAULTS["chat_send"] is False
     server = (root / "server.py").read_text(encoding="utf-8")
-    for route, call in (("/api/image", "image_translate("), ("/api/clipimage", "clipboard_translate("), ("/api/camera", "camera_translate("),
-                        ("/api/pin", "pin_action("), ("/api/keys", "show_keys(")):
+    for route, call in (("/api/image", "image_translate("), ("/api/pin", "pin_action("), ("/api/keys", "show_keys(")):
         assert f'route == "{route}"' in server and f"service.{call}" in server, route
     app = (root / "ui" / "app.js").read_text(encoding="utf-8")
-    for act in ("pin", "clip-image", "camera", "camera-index", "keys-card", "region-comic"):
+    for act in ("pin", "keys-card", "region-comic"):
         assert f'data-act="{act}"' in app and f'"{act}":' in app, act
-    assert '"drop"' in app and "gamepad: (d) =>" in app and "keys_card: (d) =>" in app
+    assert '"drop"' in app and "gamepad: (d) =>" not in app and "keys_card: (d) =>" in app
+    assert not (root / "gamepad.py").exists()
     assert json.loads((root / "data" / "changes.json").read_text(encoding="utf-8"))

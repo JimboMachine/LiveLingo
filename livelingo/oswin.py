@@ -476,7 +476,7 @@ CHAT_KEYS = {"enter": 0x0D, "slash": 0xBF, "t": 0x54, "none": 0}
 
 
 def send_chat(text: str, open_key: str = "enter", submit: bool = True) -> bool:
-    """說話直接送進遊戲聊天（2.17.0，預設關）：放進剪貼簿 → 按開聊天框的鍵 → Ctrl+V → Enter。
+    """說話直接貼進遊戲聊天（2.17.0，預設關）：放進剪貼簿 → 按開聊天框的鍵 → Ctrl+V（submit 才按 Enter；2.23.0 起 LiveLingo 一律不送出）。
     只在使用者打開這個功能時才會用；按的就是這幾下，不讀使用者按的任何鍵。不是 Windows 回傳 False。"""
     if not IS_WIN or not text or not copy_text(text):
         return False

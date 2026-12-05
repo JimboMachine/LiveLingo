@@ -34,9 +34,8 @@ from .qualitycheck import QualityCheck
 from . import textfix
 from .corrections import Corrections
 from . import cheatsheet, gametools, imagetext
-from . import highlights, introduce, pace, power, recommend, redact, secure, sessionlog, study, timeline, tone as tone_mod, voicecmd
+from . import highlights, introduce, pace, power, recommend, redact, secure, sessionlog, study, timeline, tone as tone_mod
 from . import profiles as profiles_mod
-from . import gamepad as gamepad_mod
 from .album import Album
 from .storybook import StoryBook
 from .history import History
@@ -80,7 +79,7 @@ RECONNECT_WAITS = (2, 4, 8, 15, 30, 30, 30)      # 收音裝置斷線後，隔�
 BEAMS = {"fast": 1, "accurate": 5}      # 語音辨識「比較快／比較準」各用多寬的搜尋
 SETTINGS_KIND = "livelingo-settings"      # 匯出檔裡用來認「這是 LiveLingo 的設定檔」
 # 不屬於「設定」的東西：視窗大小位置、第一次設定做過了沒、哪些來源現在開著、大檔案搬去哪。匯出、匯入、恢復預設都不碰
-SETTINGS_SKIP = ("window", "layout", "hotkeys_v", "setup_done", "tray_hint_shown", "seen_version", "region", "sources", "store_dir", "store_leftover", "stream_key", "saver_saved")
+SETTINGS_SKIP = ("window", "layout", "hotkeys_v", "setup_done", "tray_hint_shown", "seen_version", "region", "sources", "store_dir", "store_leftover", "stream_key", "saver_saved", "hints_seen", "mode_name")
 # 恢復預設時留著不動的：語言、框好的聊天區、自己存的版面、字幕資料夾（這些是花力氣弄好的，不是「調壞了的設定」）
 RESET_KEEP = ("ui_lang", "my_lang", "their_lang", "regions", "overlay_layouts", "transcript_dir", "keep_words", "name_skip", "abbr_skip", "game_profiles", "player_notes", "redact", "encrypt_data")
 MAX_PINS = 3                                   # 浮動字幕最上面最多釘幾句（2.17.0）
@@ -250,9 +249,7 @@ class Service:
         self._profile_game = ""                     # 遊戲專屬版面：上一次套用的是哪個遊戲
         self._fullscreen_told = False               # 獨佔全螢幕提醒：這次開遊戲說過了
         self.pins: list[int] = []                   # 釘在浮動字幕最上面的句子（2.17.0，最多 MAX_PINS 句）
-        self.gamepad = gamepad_mod.Gamepad(self._pad_action)      # 手把快捷鍵（2.17.0，預設關）
         self.marks: list[dict] = []                 # 精華標記（2.18.0）：這一場按下標記的時間點
-        self.voice_paused = False                   # 語音指令「暫停翻譯」（2.18.0）：自動翻譯先停，打字照常
         self.pace = pace.PaceWatch()                # 對方講太快的提醒（2.18.0）
         self._intro_asked: set = set()              # 聽到自我介紹：這次已經問過的說話者
         self._msg_len: dict[int, float] = {}        # 每一則語音說了幾秒（存成字幕檔時算開始時間用）
@@ -443,9 +440,6 @@ class Service:
             "templates": sorted(gametools.templates()),
             "pins": list(self.pins),
             "marks": list(self.marks),
-            "voice_paused": self.voice_paused,
-            "voice_cmds": {lang: voicecmd.examples(lang) for lang in voicecmd.PHRASES},
-            "gamepad": {"available": self.gamepad.available, "buttons": list(gamepad_mod.BUTTONS), "defaults": dict(gamepad_mod.DEFAULTS)},
             "scenarios": self.scenarios_state(),
             "replies": dict(self._replies),
             "words": {str(k): v for k, v in self._words.items()},
@@ -517,10 +511,7 @@ class Service:
                 return
             self.overlay.apply()
             self.stream.apply()
-            if self.cfg["mini"] and self.window and hasattr(self.window, "mini"):
-                self.window.mini(True)
             self.start_hotkeys()
-            self._apply_gamepad()
             self._storage_cleanup()
             self.gpu = gpu.detect()
             self._speech_engine()      # 先把「語音辨識用顯示卡」現在的狀態算好，介面才知道要不要顯示下載
@@ -1992,7 +1983,7 @@ class Service:
         values = {k: v for k, v in data["config"].items() if k in DEFAULTS and k not in SETTINGS_SKIP}
         version = data.get("hotkeys_v", 1)
         if (not isinstance(version, int) or version < HOTKEYS_V) and isinstance(values.get("hotkeys"), dict):
-            values["hotkeys"] = migrate_hotkeys(values["hotkeys"])      # 舊版匯出的檔：還是舊預設的快速鍵換成新預設，自己設過的不動
+            values["hotkeys"] = migrate_hotkeys(values["hotkeys"], version)      # 舊版匯出的檔：還是舊預設的快速鍵換成新預設，自己設過的不動
         changed = self._apply_settings(values)
         return {"ok": True, "changed": changed, "count": len(changed), "saved": not self.cfg.error, "backup": self.settings_backup()}
 
@@ -2555,8 +2546,6 @@ class Service:
             self.snap_text()        # 同上：框選畫面要能跑到遊戲前面
         elif name == "pick":
             threading.Thread(target=self.pick_text, daemon=True, name="pick").start()      # 可能要等一下 Ctrl+C
-        elif name == "clipimg":
-            threading.Thread(target=self.clipboard_translate, daemon=True, name="clipimg").start()
         elif name == "keys":
             self.show_keys()
         else:
@@ -3197,10 +3186,14 @@ class Service:
             changes["speak_name"] = str(changes["speak_name"] or "")[:120]
         if "alert_words" in changes:
             changes["alert_words"] = mention.clean_words(changes["alert_words"])
-        if "gamepad_keys" in changes:
-            changes["gamepad_keys"] = gamepad_mod.clean(changes["gamepad_keys"], HOTKEY_ACTIONS)
         if changes.get("chat_send_open") not in (None, *CHAT_OPEN_KEYS):
             changes.pop("chat_send_open")
+        if "start_sources" in changes:      # 按「開始翻譯」要開哪幾個：只認 screen / listen / mic
+            got = changes["start_sources"]
+            if isinstance(got, dict):
+                changes["start_sources"] = {key: bool(got.get(key)) for key in ("screen", "listen", "mic")}
+            else:
+                changes.pop("start_sources")
         if changes.get("ear_split") not in (None, *EAR_SPLITS):
             changes.pop("ear_split")
         if "ui_scale" in changes:
@@ -3214,9 +3207,6 @@ class Service:
                 changes.pop("ui_scale")
         if changes.get("learn_level") not in (None, *LEARN_LEVELS):
             changes.pop("learn_level")
-        if "camera_index" in changes and not (isinstance(changes["camera_index"], int) and not isinstance(changes["camera_index"], bool)
-                                              and 0 <= changes["camera_index"] < 10):
-            changes.pop("camera_index")
         if "player_notes" in changes:
             changes["player_notes"] = gametools.clean_players(changes["player_notes"])
         if "wall_monitor" in changes and not (isinstance(changes["wall_monitor"], int) and not isinstance(changes["wall_monitor"], bool)
@@ -3357,8 +3347,6 @@ class Service:
             self.hub.publish("stream", self.stream.state())
         if changed("on_top") and self.window:
             self.window.set_on_top(after["on_top"])
-        if changed("mini") and self.window and hasattr(self.window, "mini"):
-            self.window.mini(bool(after["mini"]))
         if changed("share_visible"):
             self.overlay.apply_share()
             if self.main_hwnd:
@@ -3371,8 +3359,6 @@ class Service:
             self._their_run = self._new_run()      # 語言是使用者改的：之前聽到一半的不再算
         if changed("hotkeys"):
             self.hotkeys.set(after["hotkeys"])
-        if changed("gamepad_on", "gamepad_keys"):
-            self._apply_gamepad()
         if changed("overlay_hover_fade"):
             self.overlay.wake()
         if changed("history_keep", "history_days"):
@@ -3469,8 +3455,6 @@ class Service:
                         color: str = "") -> None:
         """shown：雙語字幕裡緊鄰這一行、我的語言的那一行（開著「用畫面上現成的翻譯」才有）。
         color：這一行字在畫面上的顏色（開著「聊天頻道分色」才有）。"""
-        if self.voice_paused:      # 語音指令「暫停翻譯」（2.18.0）：畫面上的也先不翻
-            return
         many = len(self._regions_on()) > 1      # 只有一個區域時不用標是哪裡讀到的
         if self.cfg["ocr_fix"]:
             fixed = textfix.fix_ocr(text)      # 數字裡的 O、l，韓文子音縮寫裡的 0、7（2.15.0）
@@ -4234,15 +4218,6 @@ class Service:
             self.log(f"{kind} sentence dropped: it is LiveLingo reading my translation aloud")
             self._end_live(kind)
             return
-        if kind == "mic" and self.cfg["voice_commands"]:
-            command = voicecmd.match(text, self.cfg["ui_lang"], self.cfg["my_lang"], lang)      # 整句話就是語音指令（2.18.0）：照做，不翻
-            if command:
-                self._end_live(kind)
-                threading.Thread(target=self._voice_command, args=(command,), daemon=True, name="voicecmd").start()
-                return
-        if self.voice_paused:      # 說了「暫停翻譯」
-            self._end_live(kind)
-            return
         if kind == "loopback":
             self._listen_extras(text, lang, unsure, speaker, length)
         if self.cfg["drop_fillers"] and textfix.only_filler(text):      # 只有「嗯」「啊」、笑聲（2.15.0）
@@ -4706,47 +4681,9 @@ class Service:
         n = self._read_image(bgr)
         return {"ok": True, "n": n} if n else {"ok": False, "error": "no_text"}
 
-    def clipboard_translate(self) -> dict:
-        """剪貼簿裡的圖（Win+Shift+S 截完按快速鍵）：讀字翻譯，結果在滑鼠旁邊的小卡上。"""
-        if self.phase != "ready":
-            self._note("not_ready")
-            return {"ok": False, "error": "not_ready"}
-        bgr = imagetext.clipboard_image()
-        if bgr is None:
-            self._note("clip_empty")
-            return {"ok": False, "error": "clip_empty"}
-        n = self._read_image(bgr, card=True)
-        return {"ok": True, "n": n} if n else {"ok": False, "error": "no_text"}
-
-    def camera_translate(self) -> dict:
-        """網路攝影機拍一張（菜單、說明書、包裝），讀字翻譯。拍完攝影機馬上關掉；照片只有開著相簿時才留。"""
-        if self.phase != "ready":
-            return {"ok": False, "error": "not_ready"}
-        bgr = imagetext.camera_frame(int(self.cfg["camera_index"]))
-        if bgr is None:
-            self._note("camera_failed")
-            return {"ok": False, "error": "camera_failed"}
-        n = self._read_image(bgr)
-        return {"ok": True, "n": n} if n else {"ok": False, "error": "no_text"}
-
-    def _apply_gamepad(self) -> None:
-        self.gamepad.set(gamepad_mod.clean(self.cfg["gamepad_keys"], HOTKEY_ACTIONS))
-        if self.cfg["gamepad_on"]:
-            if not self.gamepad.start():
-                self.log("gamepad: XInput is not available on this computer")
-        else:
-            self.gamepad.stop()
-        self.hub.publish("gamepad", {"available": self.gamepad.available, "on": bool(self.cfg["gamepad_on"])})
-
-    def _pad_action(self, name: str) -> None:
-        """手把組合按下去：跟按鍵盤快速鍵一樣。"""
-        if name in HOTKEY_ACTIONS:
-            self._hotkey(name)
-
     def show_keys(self) -> list[str]:
         """快捷鍵一覽：浮動字幕上跳一張小卡（停 KEYS_SECONDS 秒），主視窗也顯示一份。"""
-        pads = gamepad_mod.clean(self.cfg["gamepad_keys"], HOTKEY_ACTIONS) if self.cfg["gamepad_on"] else {}
-        lines = cheatsheet.lines(dict(self.cfg["hotkeys"]), pads, self.cfg["ui_lang"])
+        lines = cheatsheet.lines(dict(self.cfg["hotkeys"]), self.cfg["ui_lang"])
         if not lines:
             self._note("keys_none")
             return []
@@ -4793,17 +4730,17 @@ class Service:
         self.overlay.set_pins(pinned)
 
     def _chat_send(self, msg: dict, out: str) -> None:
-        """說話直接送進遊戲聊天（預設關）：我用麥克風說的話翻好後，替我按開聊天框的鍵、貼上、按 Enter。
-        LiveLingo 自己的視窗在最前面時不送（會貼到自己身上）。"""
+        """說話直接送進遊戲聊天（預設關）：我用麥克風說的話翻好後，替我按開聊天框的鍵、貼上；
+        2.23.0 起不按 Enter，讓我看一眼再自己送。LiveLingo 自己的視窗在最前面時不貼（會貼到自己身上）。"""
         if not self.cfg["chat_send"] or msg.get("who") != "me" or msg.get("via") != "spoken" or not out.strip():
             return
         if oswin.foreground_is_self():
             return
-        open_key, submit = self.cfg["chat_send_open"], bool(self.cfg["chat_send_enter"])
+        open_key = self.cfg["chat_send_open"]
 
         def work():
-            if oswin.send_chat(out, open_key, submit):
-                self._note("chat_sent")
+            if oswin.send_chat(out, open_key, submit=False):      # 2.23.0 起只貼上不送出：看一眼再自己按 Enter
+                self._note("chat_pasted")
             else:
                 self.log("chat send: could not type into the game")
 
@@ -4834,37 +4771,6 @@ class Service:
         except Exception:  # noqa: BLE001  提醒失敗不能讓字幕也沒有
             self.log(traceback.format_exc())
 
-    def _voice_command(self, command: str) -> None:
-        """對麥克風說的語音指令。"""
-        self.log(f"voice command: {command}")
-        try:
-            if command == "pause":
-                self.voice_paused = True
-                self._end_live("loopback")
-                self.hub.publish("voice_paused", True)
-                self._note("vc_pause")
-            elif command == "resume":
-                self.voice_paused = False
-                self.hub.publish("voice_paused", False)
-                self._note("vc_resume")
-            elif command == "again":
-                self._note("vc_again" if self.retranslate_last() else "vc_again_none")
-            elif command == "clear":
-                self.clear_messages()
-                self._note("vc_clear")
-            elif command == "mark":
-                self.mark_now()
-            elif command in ("overlay", "copy"):
-                self._hotkey_work(command)
-        except Exception:  # noqa: BLE001
-            self.log(traceback.format_exc())
-
-    def set_voice_paused(self, on: bool) -> dict:
-        """介面上的「繼續翻譯」按鈕（說了暫停之後）。"""
-        self.voice_paused = bool(on)
-        self.hub.publish("voice_paused", self.voice_paused)
-        return {"ok": True, "paused": self.voice_paused}
-
     def retranslate_last(self) -> bool:
         """重翻對方說的（或畫面上讀到的）上一句：用最新的詞彙表和前後文再翻一次，排最前面。"""
         with self._lock:
@@ -4881,6 +4787,31 @@ class Service:
         with self._lock:
             items = [dict(m, length=self._msg_len.get(m["id"], 0.0)) for m in self.messages]
         return sessionlog.rows(items, voice_only)
+
+    def segment_export(self, seg_id: str, kind: str) -> dict:
+        """歷史頁時間軸的「匯出這一段」（2.23.0，取代主畫面的「記錄字幕」和設定頁的「這一場的紀錄」）：
+        一段對話存成 txt / srt / md / docx，放在字幕記錄的資料夾。"""
+        if kind not in sessionlog.KINDS:
+            return {"ok": False, "error": "kind"}
+        if not self.history.keep:
+            return {"ok": False, "error": "history_off"}
+        rows = sorted(self.history._matching(), key=lambda r: float(r.get("at") or 0))
+        segs = ([r for r in lines if r.get("original") or r.get("translated")] for lines in sessions(rows, RECAP_GAP))
+        seg = next((lines for lines in segs      # 跟 timeline.build 一樣：先拿掉空的句子，id 是第一句的 k（舊的用 at）
+                    if lines and str(lines[0].get("k") or lines[0].get("at")) == str(seg_id)), None)
+        items = sessionlog.rows(seg or [])
+        if not items:
+            return {"ok": False, "error": "empty"}
+        start = sessionlog.started_at(items)
+        with self._lock:
+            marks = [m for m in self.marks if start <= float(m.get("at") or 0) <= float(items[-1].get("at") or 0) + 1]
+        try:
+            path = sessionlog.save(self.transcript_dir(), kind, items, marks, self.cfg["ui_lang"], start)
+        except OSError as ex:
+            self.log(f"exporting a history segment failed: {ex!r}")
+            return {"ok": False, "error": "save"}
+        self.log(f"history segment exported as {kind}: {len(items)} lines")
+        return {"ok": True, "path": str(path), "name": path.name, "count": len(items)}
 
     def mark_now(self) -> dict | None:
         """精華標記（2.18.0）：記下現在這個時間點和最新的一句，結束後列出來方便剪片。"""
@@ -5353,17 +5284,76 @@ class Service:
         return {name: {"config": dict(cfg), "sources": dict(sources)} for name, (cfg, sources) in SCENARIOS.items()}
 
     def apply_scenario(self, name: str) -> dict:
-        """情境卡：一次換好一整組設定，打開或關掉要用的來源。只改顯示方式和要開哪些來源，不碰語言、裝置、框好的區域。"""
+        """內建的模式（2.14.0 的情境卡）：一次換好一整組設定和「開始翻譯」要開的來源。只改顯示方式和要開哪些來源，不碰語言、裝置、框好的區域。
+        正在翻譯時馬上換來源；還沒開始就只記下來，按「開始翻譯」才開。"""
         if name not in SCENARIOS:
             return {"ok": False, "error": "unknown"}
         cfg, sources = SCENARIOS[name]
-        self.update_config(dict(cfg))
+        self.update_config({**cfg, "start_sources": dict(sources)})
+        self.cfg.set(mode_name=name)
         need_region = sources.get("screen") and not self.cfg["regions"]
-        for key, on in sources.items():
-            if bool(self.sources[key]["on"]) != on and not self.sources[key]["busy"]:
-                self.set_source(key, on)
-        self.log(f"scenario {name}")
+        if self.running():
+            for key, on in sources.items():
+                if bool(self.sources[key]["on"]) != on and not self.sources[key]["busy"]:
+                    self.set_source(key, on)
+        self.hub.publish("config", self.cfg.snapshot())
+        self.log(f"mode {name}")
         return {"ok": True, "name": name, "need_region": bool(need_region)}
+
+    # ------------------------------------------------------------------ 2.23.0：模式、開始翻譯、提示
+
+    def mode_action(self, action: str, name: str = "") -> dict:
+        """主畫面的「模式」選單：內建的四個（遊戲、影片、通話、直播）和自己存的設定（多份設定檔）合成一個清單。
+        apply：換過去（內建的走 apply_scenario）；save：把現在的設定存成一個模式；remove：刪掉自己存的。"""
+        if action == "apply" and name in SCENARIOS:
+            return self.apply_scenario(name)
+        result = self.settings_profile(action, name)
+        if result.get("ok") and action in ("apply", "save"):
+            self.cfg.set(mode_name=profiles_mod.clean_name(name))
+            if action == "apply" and self.running():
+                for key, on in self.cfg["start_sources"].items():
+                    if key in self.sources and bool(self.sources[key]["on"]) != bool(on) and not self.sources[key]["busy"]:
+                        self.set_source(key, bool(on))
+            self.hub.publish("config", self.cfg.snapshot())
+        elif result.get("ok") and action == "remove" and self.cfg["mode_name"] == profiles_mod.clean_name(name):
+            self.cfg.set(mode_name="")
+            self.hub.publish("config", self.cfg.snapshot())
+        return result
+
+    def running(self) -> bool:
+        """有沒有任何一個來源開著（主畫面的大按鈕是「停止」）。"""
+        return any(s["on"] for s in self.sources.values())
+
+    def run(self, on: bool) -> dict:
+        """主畫面的大按鈕：開始翻譯（打開 start_sources 選的來源）/ 停止（全部關掉）。"""
+        if not on:
+            for key in self.sources:
+                if self.sources[key]["on"] and not self.sources[key]["busy"]:
+                    self.set_source(key, False)
+            return {"ok": True, "on": False}
+        want = [k for k, v in self.cfg["start_sources"].items() if v and k in self.sources]
+        if not want:
+            return {"ok": False, "error": "nothing"}
+        if self.phase != "ready":
+            self._note("not_ready")
+            return {"ok": False, "error": "not_ready"}
+        need_region = "screen" in want and not self.cfg["regions"]
+        for key in want:
+            if not self.sources[key]["on"] and not self.sources[key]["busy"]:
+                self.set_source(key, True)
+        return {"ok": True, "on": True, "need_region": bool(need_region)}
+
+    def hint_seen(self, name: str) -> dict:
+        """用到才出現的一句提示：按了「知道了」就不再出現。"""
+        name = str(name or "")[:30]
+        if not name:
+            return {"ok": False}
+        seen = list(self.cfg["hints_seen"] or [])
+        if name not in seen:
+            seen.append(name)
+            self.cfg.set(hints_seen=seen[-50:])
+            self.hub.publish("config", self.cfg.snapshot())
+        return {"ok": True}
 
     # ------------------------------------------------------------------ 念出我的譯文（2.9.0）
 
@@ -5618,7 +5608,6 @@ class Service:
             return
         self.tray.stop()
         self.hotkeys.stop()
-        self.gamepad.stop()
         self.stream.stop()
         self.speaker.stop()
         for child in (self._quick, self._reply_child, self._phrase_child, self._card_child):

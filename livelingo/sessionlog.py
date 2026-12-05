@@ -27,7 +27,7 @@ HEAD = {
     "de": ("Gesprächsprotokoll", "Zeit", "Wer", "Original", "Übersetzung", "Highlights", "Videozeit"),
     "fr": ("Journal de l'appel", "Heure", "Qui", "Original", "Traduction", "Moments forts", "Temps vidéo"),
 }
-KINDS = ("md", "docx", "srt")
+KINDS = ("md", "docx", "srt", "txt")      # txt：2.23.0 起歷史頁「匯出這一段」也可以存成純文字（取代主畫面的「記錄字幕」）
 CUE_MIN, CUE_MAX = 1.5, 7.0      # 一句字幕最少、最多顯示幾秒
 
 
@@ -166,6 +166,17 @@ def srt(items: list[dict], start: float, with_original: bool = False) -> str:
     return "\n".join(cues)
 
 
+def text(items: list[dict], ui_lang: str) -> str:
+    """純文字：一行一句「12:34 誰：原文 → 翻譯」。"""
+    out = []
+    for m in items:
+        line = f"{time.strftime('%H:%M:%S', time.localtime(float(m.get('at') or 0)))} {_who(m, ui_lang)}：{str(m.get('original') or '').strip()}"
+        if _translation(m):
+            line += f" → {_translation(m)}"
+        out.append(line)
+    return "\n".join(out) + "\n"
+
+
 def unique(folder: Path, stem: str, ext: str) -> Path:
     path, n = folder / f"{stem}.{ext}", 2
     while path.exists():
@@ -174,7 +185,7 @@ def unique(folder: Path, stem: str, ext: str) -> Path:
 
 
 def save(folder: Path, kind: str, items: list[dict], marks: list[dict], ui_lang: str, start: float) -> Path:
-    """存檔，回傳檔案路徑。kind：md / docx / srt。"""
+    """存檔，回傳檔案路徑。kind：md / docx / srt / txt。"""
     folder.mkdir(parents=True, exist_ok=True)
     stem = "LiveLingo " + time.strftime("%Y-%m-%d %H-%M", time.localtime(start))
     path = unique(folder, stem, kind)
@@ -182,6 +193,8 @@ def save(folder: Path, kind: str, items: list[dict], marks: list[dict], ui_lang:
         path.write_bytes(docx(items, marks, ui_lang, start))
     elif kind == "srt":
         path.write_text(srt(items, start), encoding="utf-8-sig")
+    elif kind == "txt":
+        path.write_text(text(items, ui_lang), encoding="utf-8-sig")
     else:
         path.write_text(markdown(items, marks, ui_lang, start), encoding="utf-8")
     return path

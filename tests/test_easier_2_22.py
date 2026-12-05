@@ -30,23 +30,23 @@ def test_settings_pages_show_everyday_settings_first():
     # 每天會用到的留在外面；比較少用的收起來
     must_stay = ['h2>${esc(t("ui_title"))}', 'h2>${esc(t("trans_title"))}', 'h2>${esc(t("hk_title"))}', 'h2>${esc(t("out_title"))}',
                  'h2>${esc(t("in_title"))}', 'id="apps-section"', 'id="regions-section"', 'h2>${esc(t("mode_title"))}',
-                 'h2>${esc(t("engine_title"))}', 'id="keep-section"', 'h2>${esc(t("hist_title"))}', 'id="hist-list"']
+                 'h2>${esc(t("engine_title"))}', 'id="keep-section"', 'id="timeline-section"', 'id="hist-list"']      # 2.23.0：歷史頁最上面是每一場對話（可以直接匯出），保存設定收起來
     for key in must_stay:
         at = js.index(key)
         opening = js.rfind("<section", 0, at)
         assert "data-adv" not in js[opening:js.index(">", opening)], key
     for sid in ("stream-section", "wall-section", "layouts-section", "speak-section", "heard-section", "voice-fix-section",
                 "voice-help-section", "chat-send-section", "unsure-section", "qc-section", "wr-section", "players-section",
-                "mem-section", "image-section", "game-tools-section", "album-section", "privacy-section", "timeline-section",
-                "story-section", "recap-section", "stats-section", "quiz-section", "practice-section", "sent-section",
-                "recommend-section", "saver-section", "session-section", "gamepad-section", "phrase-section"):
+                "mem-section", "image-section", "game-tools-section", "album-section", "privacy-section",
+                "story-section", "recap-section", "stats-section", "practice-section", "sent-section",
+                "recommend-section", "saver-section", "session-section", "phrase-section"):      # 2.23.0：手把拿掉、小考和回放併成「練習」
         assert re.search(rf'<section id="{sid}"[^>]*\bdata-adv\b', js), sid
 
     # 快速鍵：前四組在「快速鍵」，其他在收起來的「其他快速鍵」
     assert "HOTKEYS.slice(0, HOTKEYS_MAIN).map(hotkeyRow)" in _func(js, "hotkeysHTML")
     more = _func(js, "moreHotkeysHTML")
     assert "HOTKEYS.slice(HOTKEYS_MAIN).map(hotkeyRow)" in more and "data-adv" in more and "hk_more_title" in more
-    assert re.search(r"const HOTKEYS_MAIN = 4;", js)
+    assert re.search(r"const HOTKEYS_MAIN = 5;", js)      # 2.23.0：有預設的五組
     assert js.index("${hotkeysHTML()}</section>") < js.index("${moreHotkeysHTML()}")
 
     # 每種介面語言都有這兩句（加在每一種語言區塊的第一行）

@@ -461,7 +461,6 @@ def run(out: Path, window: bool = True) -> int:
 
     if window and "service" in state:
         from . import window as window_mod
-        from .config import UI_LANGS
 
         service, srv = state["service"], state["server"]
         info: dict = {}
@@ -489,7 +488,7 @@ def run(out: Path, window: bool = True) -> int:
                         break
                     time.sleep(0.5)
                 info["wizard_text"] = text[:80]
-                info["cards"] = win.evaluate_js("document.querySelectorAll('.ui-langs button').length")      # 介面語言的按鈕
+                info["cards"] = win.evaluate_js("document.querySelectorAll('#wizard .wz-opt').length")      # 第一頁的選項（2.23.0：常見的三種語言＋自動偵測）
                 time.sleep(0.5)
                 info["has_window_ctl"] = service.window is not None
                 info["tray_running"] = bool(service.tray.running)      # 視窗出現時應該已經把系統匣圖示開起來
@@ -550,7 +549,7 @@ def run(out: Path, window: bool = True) -> int:
         opened = window_mod._run_webview(srv.url, service, on_loaded)
         closed.set()
         ok = bool(opened and done.is_set() and "error" not in info and len(info.get("wizard_text", "")) > 20
-                  and info.get("cards") == len(UI_LANGS) and info.get("has_window_ctl")
+                  and (info.get("cards") or 0) >= 4 and info.get("has_window_ctl")
                   and (sys.platform != "win32" or info.get("share_main") == [0, 0x11, 0]))
         results["window"] = {"ok": ok, "info": info, "opened": opened, "seconds": round(time.time() - started, 2)}
         if not ok and "error" in info:
